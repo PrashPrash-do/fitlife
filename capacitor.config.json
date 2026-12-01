@@ -1,0 +1,6 @@
+{
+  "appId": "com.prashanth.fitlife",
+  "appName": "FitLife",
+  "webDir": "www",
+  "server": { "androidScheme": "https" }
+}
