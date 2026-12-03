@@ -13,7 +13,7 @@ Calorie, water, workout, steps and weight-goal tracker. All data stays on your p
 ## Install on your phone
 **Option A – APK:** push to GitHub → Actions → "Build Android APK" → download `FitLife.apk` from *Releases → latest* (or the run's Artifacts). Allow "install unknown apps" on Android.
 
-**Option B – PWA:** Settings → Pages → deploy from branch `main`, folder `/docs` (a copy of `www/`) → open the URL in Chrome → ⋮ → Install app.
+**Option B – Website (Windows / Mac / Linux / any browser):** every push to `main` deploys `www/` via GitHub Pages (workflow "Deploy website"). Open the site URL from Settings → Pages. Chrome/Edge: address bar ⊕ "Install FitLife"; Safari on Mac: File → Add to Dock. It then runs in its own window, offline. Note: Pages on a *private* repo needs a paid GitHub plan; on a free plan, make the repo public (your data never goes to the repo — it stays in each browser) or just run `www/index.html` locally.
 
 ## Fitness band / Google Fit
 Google Fit APIs were shut down; Android now uses **Health Connect** (Google Fit, Mi Band, Fitbit, Samsung Health, etc. write into it). A web page can't read it, so it needs a native plugin in the APK:
