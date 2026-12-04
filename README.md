@@ -5,7 +5,8 @@ Build: `npm install && npm run build` (output `dist/`). The GitHub Actions workf
 
 Changes from the original file: no fake sample data; Gemini key + model set in Settings (stored on-device, sent as a header, not in the URL);
 real error messages from the AI; per-day food log; activity entered manually per day; weight history + chart; first-run goal setup.
-Not done: automatic Health Connect sync and real home-screen widgets (native Android work).
+Android app: syncs today's steps, active calories, heart rate and workouts from Health Connect (needs Android 8+).
+Not done: real home-screen widgets (native Android work).
 
 ---
 
@@ -27,8 +28,4 @@ Calorie, water, workout, steps and weight-goal tracker. All data stays on your p
 **Option B – Website (Windows / Mac / Linux / any browser):** every push to `main` deploys `www/` via GitHub Pages (workflow "Deploy website"). Open the site URL from Settings → Pages. Chrome/Edge: address bar ⊕ "Install FitLife"; Safari on Mac: File → Add to Dock. It then runs in its own window, offline. Note: Pages on a *private* repo needs a paid GitHub plan; on a free plan, make the repo public (your data never goes to the repo — it stays in each browser) or just run `www/index.html` locally.
 
 ## Fitness band / Google Fit
-Google Fit APIs were shut down; Android now uses **Health Connect** (Google Fit, Mi Band, Fitbit, Samsung Health, etc. write into it). A web page can't read it, so it needs a native plugin in the APK:
-1. `npm i capacitor-health-connect` (or similar Health Connect plugin) and `npx cap sync`
-2. Add the Health Connect permissions to `android/app/src/main/AndroidManifest.xml`
-3. Call the plugin from `index.html` to read `Steps` and write them into `D().steps`.
-Until then, enter steps manually on the Today tab.
+The Android APK reads from **Health Connect** (band and watch apps write into it) via `@capgo/capacitor-health`; see `src/health.ts` and `scripts/android-health.mjs`. On the web, enter totals manually.

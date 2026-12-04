@@ -34,6 +34,7 @@ import {
   Download,
   Settings as SettingsIcon
 } from 'lucide-react';
+import { isNativeAndroid, readToday } from './health';
 
 // --- INITIAL SAMPLE DATA ---
 const INITIAL_FOOD_LOG: any[] = [];
@@ -54,7 +55,7 @@ const readLS = (key: string, fallback: any) => {
 };
 
 const INITIAL_WEARABLES = [
-  { id: 'hc', name: 'Android Health Connect', status: 'Auto-sync arrives with the Android app build', lastSync: 'Not linked', type: 'Central Hub', active: false },
+  { id: 'hc', name: 'Android Health Connect', status: 'Auto-syncs in the Android app', lastSync: 'Not linked', type: 'Central Hub', active: false },
   { id: 'gfit', name: 'Google Fit', status: 'Writes into Health Connect', lastSync: 'Not linked', type: 'App', active: false },
   { id: 'band', name: 'Noise / boAt / Mi Band', status: 'Writes into Health Connect', lastSync: 'Not linked', type: 'Smart Band', active: false },
   { id: 'samsung', name: 'Samsung Health / Galaxy Watch', status: 'Writes into Health Connect', lastSync: 'Not linked', type: 'Smartwatch', active: false },
@@ -291,7 +292,7 @@ export default function App() {
   const [showActivityModal, setShowActivityModal] = useState(false);
   const [actForm, setActForm] = useState<any>({});
   const [wearables, setWearables] = useState(INITIAL_WEARABLES);
-  const [isSyncing] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
 
   // Weight Modal State
   const [showWeightModal, setShowWeightModal] = useState(() => !readLS('profit_profile', {}).setupDone);
@@ -442,7 +443,30 @@ export default function App() {
     showToast("Today's activity saved");
   };
 
-  const handleSyncWearables = () => openActivityModal();
+  const syncHealth = async (userInitiated: boolean) => {
+    setIsSyncing(true);
+    try {
+      const data = await readToday(userInitiated);
+      const day = todayKey();
+      setActivityByDay((prev: any) => ({ ...prev, [day]: { ...EMPTY_ACTIVITY, ...(prev[day] || {}), ...data } }));
+      if (userInitiated) showToast(Object.keys(data).length ? 'Synced from Health Connect' : 'No Health Connect data for today yet');
+    } catch (err: any) {
+      if (userInitiated) showToast(err?.message || 'Health Connect sync failed');
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  // Android app: refresh silently on open and whenever the app returns to the foreground.
+  useEffect(() => {
+    if (!isNativeAndroid()) return;
+    const refresh = () => { if (document.visibilityState === 'visible') syncHealth(false); };
+    refresh();
+    document.addEventListener('visibilitychange', refresh);
+    return () => document.removeEventListener('visibilitychange', refresh);
+  }, []);
+
+  const handleSyncWearables = () => (isNativeAndroid() ? syncHealth(true) : openActivityModal());
 
   const toggleWearable = (id) => {
     setWearables((prev) =>
@@ -947,7 +971,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                   <div>
                     <h3 className="text-sm sm:text-base font-bold text-white">Daily Activity & Fitness Band Sync</h3>
                     <p className="text-xs text-slate-400">
-                      Enter totals from your band app. Automatic <span className="text-emerald-400 font-medium">Health Connect</span> sync needs the Android app build.
+                      Enter totals from your band app. Automatic <span className="text-emerald-400 font-medium">Health Connect</span> sync works in the Android app.
                     </p>
                   </div>
                 </div>
@@ -1564,7 +1588,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                     Wearables & Health Connect Hub
                   </h2>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Google Fit, Noise, boAt, Mi Band, Samsung and Garmin all write into Android Health Connect. Real auto-sync is a native Android feature; on the web, enter your totals.
+                    Google Fit, Noise, boAt, Mi Band, Samsung and Garmin all write into Android Health Connect. The Android app syncs from it automatically; on the web, enter your totals.
                   </p>
                 </div>
                 <button
@@ -1943,7 +1967,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
               <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800">
                 <p className="font-bold text-sky-400 mb-1">Option 2: Generate a Play Store .APK with Watch & Widget Support</p>
                 <p>
-                  This repo's GitHub Actions workflow wraps the app with Capacitor and builds <strong>FitLife.apk</strong> automatically; download it from the repo's <strong>Releases</strong> page and install it. Automatic Health Connect sync and real home-screen widgets are native Android features that still need to be added to that build.</p>
+                  This repo's GitHub Actions workflow wraps the app with Capacitor and builds <strong>FitLife.apk</strong> automatically; download it from the repo's <strong>Releases</strong> page and install it. The Android app syncs today's activity from Health Connect; real home-screen widgets still need to be added.</p>
               </div>
             </div>
 
