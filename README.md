@@ -6,6 +6,8 @@ Build: `npm install && npm run build` (output `dist/`). The GitHub Actions workf
 Changes from the original file: no fake sample data; Gemini key + model set in Settings (stored on-device, sent as a header, not in the URL);
 real error messages from the AI; per-day food log; activity entered manually per day; weight history + chart; first-run goal setup.
 Android app: syncs today's steps, active calories, heart rate and workouts from Health Connect (needs Android 8+).
+Workout tab: weekly exercise planner (gym, bodybuilding, calisthenics, home, circuit), daily checklist and routine, monthly sheet.
+Training tab: exercise planner, daily and monthly sheets, routine checklist, daily photos and streaks (stored on-device).
 Not done: real home-screen widgets (native Android work).
 
 ---

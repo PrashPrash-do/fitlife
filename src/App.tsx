@@ -34,6 +34,8 @@ import {
   Settings as SettingsIcon
 } from 'lucide-react';
 import { isNativeAndroid, readToday } from './health';
+import Training from './Training';
+import { clearPhotos } from './training';
 
 // --- INITIAL SAMPLE DATA ---
 const INITIAL_FOOD_LOG: any[] = [];
@@ -688,6 +690,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
               { id: 'dashboard', label: 'Dashboard', icon: Activity },
               { id: 'scanner', label: 'AI Food Scanner', icon: Camera },
               { id: 'kitchen', label: 'Protein Kitchen', icon: ChefHat },
+              { id: 'training', label: 'Training & Streak', icon: Dumbbell },
               { id: 'devices', label: 'Watch & Widgets', icon: Watch }
             ].map((tab) => {
               const Icon = tab.icon;
@@ -1686,6 +1689,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
             </div>
           </div>
         )}
+        {activeTab === 'training' && <Training notify={showToast} />}
       </main>
 
       {/* Mobile Bottom Navigation Bar */}
@@ -1694,6 +1698,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
           { id: 'dashboard', label: 'Home', icon: Activity },
           { id: 'scanner', label: 'AI Scan', icon: Camera },
           { id: 'kitchen', label: 'Protein Chef', icon: ChefHat },
+          { id: 'training', label: 'Training', icon: Dumbbell },
           { id: 'devices', label: 'Widgets', icon: Watch }
         ].map((tab) => {
           const Icon = tab.icon;
@@ -1702,7 +1707,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[11px] font-semibold transition ${
+              className={`flex flex-col items-center gap-1 px-1 py-1 rounded-xl text-[11px] font-semibold transition ${
                 active ? 'text-emerald-400' : 'text-slate-400'
               }`}
             >
@@ -1924,8 +1929,8 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
               <button
                 onClick={() => {
                   if (confirm('Erase ALL ProFit data on this device?')) {
-                    ['profit_profile', 'profit_food_log', 'profit_weight_log', 'profit_activity'].forEach((k) => localStorage.removeItem(k));
-                    location.reload();
+                    ['profit_profile', 'profit_food_log', 'profit_weight_log', 'profit_activity', 'profit_train_prefs', 'profit_train_plan', 'profit_train_days', 'profit_train_routine'].forEach((k) => localStorage.removeItem(k));
+                    clearPhotos().catch(() => {}).finally(() => location.reload());
                   }
                 }}
                 className="w-full bg-slate-800 hover:bg-rose-600 text-slate-200 font-semibold py-2 rounded-xl text-xs transition"
