@@ -1,3 +1,14 @@
+# ProFit AI (branch `profit-ai`)
+
+React + Vite + Tailwind version of the app, built from your `profit_ai_gym_nutrition_activity_ai_food_scanner.tsx` design.
+Build: `npm install && npm run build` (output `dist/`). The GitHub Actions workflows build it, publish the site, and make `FitLife.apk`.
+
+Changes from the original file: no fake sample data; Gemini key + model set in Settings (stored on-device, sent as a header, not in the URL);
+real error messages from the AI; per-day food log; activity entered manually per day; weight history + chart; first-run goal setup.
+Not done: automatic Health Connect sync and real home-screen widgets (native Android work).
+
+---
+
 # FitLife
 
 Calorie, water, workout, steps and weight-goal tracker. All data stays on your phone (localStorage).
