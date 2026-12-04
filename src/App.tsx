@@ -5,7 +5,6 @@ import {
   Check,
   CheckCircle2,
   ChevronRight,
-  Clock,
   Dumbbell,
   Flame,
   Heart,
@@ -119,8 +118,6 @@ const GYM_RECIPES = [
     protein: 48,
     carbs: 6,
     fats: 7,
-    videoDuration: '06:42',
-    channel: 'ProFit Kitchen • High-Protein Prep',
     playlist: 'Indian Gym Meal Prep',
     steps: [
       'Score 200g chicken breast deeply so marinade penetrates without oil.',
@@ -139,8 +136,6 @@ const GYM_RECIPES = [
     protein: 42,
     carbs: 32,
     fats: 14,
-    videoDuration: '08:15',
-    channel: 'Desi Macro Chef',
     playlist: 'Vegetarian Gym Gains',
     steps: [
       'Boil 50g soya chunks in salted water for 5 mins, drain, and squeeze out excess water completely.',
@@ -159,8 +154,6 @@ const GYM_RECIPES = [
     protein: 36,
     carbs: 18,
     fats: 3,
-    videoDuration: '03:50',
-    channel: 'Anabolic Snacks Lab',
     playlist: '5-Min High Protein Snacks',
     steps: [
       'Whisk 150g plain Greek yogurt (or thick hung curd) with 1 scoop chocolate or vanilla whey protein until mousse-like.',
@@ -178,8 +171,6 @@ const GYM_RECIPES = [
     protein: 24,
     carbs: 28,
     fats: 4,
-    videoDuration: '05:18',
-    channel: 'ProFit Kitchen • High-Protein Prep',
     playlist: '5-Min High Protein Snacks',
     steps: [
       'Dice 5 boiled egg whites and combine with 80g boiled Kabuli chana (chickpeas).',
@@ -197,8 +188,6 @@ const GYM_RECIPES = [
     protein: 39,
     carbs: 54,
     fats: 14,
-    videoDuration: '04:55',
-    channel: 'Bulk & Shred Meals',
     playlist: 'Pre & Post Workout Meals',
     steps: [
       'Combine 60g rolled oats, 1 scoop whey protein, 1 tbsp unsweetened cocoa powder, and 200ml milk in a jar.',
@@ -216,8 +205,6 @@ const GYM_RECIPES = [
     protein: 46,
     carbs: 8,
     fats: 9,
-    videoDuration: '09:30',
-    channel: 'Desi Macro Chef',
     playlist: 'Indian Gym Meal Prep',
     steps: [
       'Pulse 200g raw chicken breast in a food processor with 2 egg whites, mint, coriander, green chilies, and roasted besan (1 tbsp).',
@@ -333,7 +320,7 @@ export default function App() {
   const [recipeCategory, setRecipeCategory] = useState('All');
   const [activePlaylist, setActivePlaylist] = useState('All');
   const [selectedRecipe, setSelectedRecipe] = useState(GYM_RECIPES[0]);
-  const [playingVideo, setPlayingVideo] = useState(false);
+  const [showConnectModal, setShowConnectModal] = useState(false);
 
   // Toast Notification
   const [toast, setToast] = useState(null);
@@ -413,6 +400,7 @@ export default function App() {
     }));
     setWeightLog((prev: any[]) => [...prev.filter((w) => w.date !== today), { date: today, kg: cw }].sort((a, b) => (a.date < b.date ? -1 : 1)));
     setShowWeightModal(false);
+    if (!profile.setupDone) setShowConnectModal(true);
     showToast('Weight & macro targets updated!');
   };
 
@@ -467,24 +455,6 @@ export default function App() {
   }, []);
 
   const handleSyncWearables = () => (isNativeAndroid() ? syncHealth(true) : openActivityModal());
-
-  const toggleWearable = (id) => {
-    setWearables((prev) =>
-      prev.map((w) => {
-        if (w.id === id) {
-          const nextActive = !w.active;
-          return {
-            ...w,
-            active: nextActive,
-            status: nextActive ? 'Marked as your data source (enter totals manually for now)' : 'Writes into Health Connect',
-            lastSync: nextActive ? 'Manual' : 'Not linked'
-          };
-        }
-        return w;
-      })
-    );
-    showToast('Source updated');
-  };
 
   // Image Upload for AI Food Scanner
   const handleImageUpload = (file: any) => {
@@ -1458,7 +1428,6 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                       key={recipe.id}
                       onClick={() => {
                         setSelectedRecipe(recipe);
-                        setPlayingVideo(false);
                       }}
                       className={`cursor-pointer rounded-2xl p-4 border transition flex flex-col justify-between ${
                         isSelected
@@ -1470,9 +1439,6 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                         <div className="flex items-center justify-between gap-2 mb-2">
                           <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400">
                             {recipe.goal}
-                          </span>
-                          <span className="text-[11px] text-slate-400 flex items-center gap-1">
-                            <Clock className="w-3 h-3" /> {recipe.videoDuration}
                           </span>
                         </div>
                         <h3 className="text-sm font-bold text-white leading-snug mb-1">{recipe.title}</h3>
@@ -1486,9 +1452,15 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                             <span className="text-[11px] text-slate-500 mx-1.5">•</span>
                             <span className="text-xs font-semibold text-white">{recipe.calories} kcal</span>
                           </div>
-                          <span className="text-[11px] text-emerald-400 font-semibold flex items-center gap-0.5">
+                          <a
+                            href={`https://www.youtube.com/results?search_query=${encodeURIComponent(recipe.title.replace(/\(.*?\)/g, '') + ' recipe')}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="text-[11px] text-emerald-400 font-semibold flex items-center gap-0.5"
+                          >
                             Watch <Play className="w-3 h-3 fill-current" />
-                          </span>
+                          </a>
                         </div>
 
                         <button
@@ -1509,29 +1481,19 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
               {/* Right 5 Cols: Interactive Cooking Guide & Step-by-Step Method */}
               {selectedRecipe && (
                 <div className="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl h-fit sticky top-20">
-                  {/* Simulated Cooking Video Player Banner */}
+                  {/* Recipe video link */}
                   <div className="relative rounded-xl overflow-hidden bg-gradient-to-br from-slate-950 via-emerald-950/40 to-slate-950 border border-slate-800 p-5 mb-4">
-                    <div className="flex items-center justify-between text-[11px] text-emerald-400 font-semibold mb-2">
-                      <span>PLAYLIST: {selectedRecipe.playlist.toUpperCase()}</span>
-                      <span>{selectedRecipe.videoDuration}</span>
-                    </div>
-                    <h3 className="text-base font-bold text-white mb-1">{selectedRecipe.title}</h3>
-                    <p className="text-xs text-slate-400 mb-4">{selectedRecipe.channel}</p>
-
-                    <button
-                      onClick={() => setPlayingVideo(!playingVideo)}
+                    <div className="text-[11px] text-emerald-400 font-semibold mb-2">PLAYLIST: {selectedRecipe.playlist.toUpperCase()}</div>
+                    <h3 className="text-base font-bold text-white mb-4">{selectedRecipe.title}</h3>
+                    <a
+                      href={`https://www.youtube.com/results?search_query=${encodeURIComponent(selectedRecipe.title.replace(/\(.*?\)/g, '') + ' recipe')}`}
+                      target="_blank"
+                      rel="noreferrer"
                       className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-lg transition"
                     >
                       <Play className="w-4 h-4 fill-current" />
-                      {playingVideo ? 'Playing Step-by-Step Guide...' : 'Play High-Protein Cooking Guide'}
-                    </button>
-
-                    {playingVideo && (
-                      <div className="mt-3 p-2.5 rounded-lg bg-slate-950/90 border border-emerald-500/30 text-[11px] text-emerald-300 flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                        Interactive Video Mode Active: Follow the macro-friendly prep steps below!
-                      </div>
-                    )}
+                      Watch videos on YouTube
+                    </a>
                   </div>
 
                   {/* Macro Pill Bar */}
@@ -1596,7 +1558,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                   className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs px-3 py-2 rounded-xl flex items-center gap-1.5"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-                  Enter Activity
+                  {isNativeAndroid() ? 'Sync Now' : 'Enter Activity'}
                 </button>
               </div>
 
@@ -1612,18 +1574,14 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                         <span className="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">{device.type}</span>
                       </div>
                       <p className="text-xs text-slate-400 mt-0.5">
-                        {device.status} • <span className="text-slate-500">{device.lastSync}</span>
+                        {device.status}
                       </p>
                     </div>
                     <button
-                      onClick={() => toggleWearable(device.id)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                        device.active
-                          ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
-                          : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                      }`}
+                      onClick={() => setShowConnectModal(true)}
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700"
                     >
-                      {device.active ? 'Selected' : 'Select'}
+                      Connect
                     </button>
                   </div>
                 ))}
@@ -1822,6 +1780,45 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                 Save Targets
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Connect fitness apps */}
+      {showConnectModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-white">Connect your fitness app</h3>
+              <button aria-label="Close" onClick={() => setShowConnectModal(false)} className="text-slate-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-sm text-slate-300">
+              Google Fit, Samsung Health and band apps connect through <strong>Health Connect</strong>. First, turn on Health Connect
+              sharing inside your fitness app.
+            </p>
+            {isNativeAndroid() ? (
+              <button
+                onClick={() => { setShowConnectModal(false); syncHealth(true); }}
+                className="w-full bg-emerald-500 text-slate-950 font-bold py-2.5 rounded-xl text-sm"
+              >
+                Connect Health Connect
+              </button>
+            ) : (
+              <>
+                <p className="text-sm text-amber-300">A website cannot connect to these apps. Automatic sync works only in the Android app.</p>
+                <a
+                  href="https://github.com/PrashPrash-do/fitlife/releases/download/latest/FitLife.apk"
+                  className="block text-center w-full bg-emerald-500 text-slate-950 font-bold py-2.5 rounded-xl text-sm"
+                >
+                  Download Android app (APK)
+                </a>
+              </>
+            )}
+            <button onClick={() => setShowConnectModal(false)} className="w-full bg-slate-800 text-slate-200 font-semibold py-2 rounded-xl text-xs">
+              Skip for now
+            </button>
           </div>
         </div>
       )}
