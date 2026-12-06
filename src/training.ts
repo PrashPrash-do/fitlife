@@ -1,3 +1,5 @@
+import { downloadPhoto, queuePhoto } from './cloud';
+import { readPhoto, removePhoto, writePhoto } from './photos';
 export type Item = { id: string; name: string; detail: string; done: boolean };
 export type Day = { title?: string; items?: Item[]; routine?: Record<string, boolean>; photo?: boolean };
 export type PlanDay = { title: string; items: [string, string][] };
@@ -75,25 +77,15 @@ export function streaks(days: Record<string, Day>, now = new Date()) {
   return { current, best };
 }
 
-// Photos live in IndexedDB (localStorage is too small for images).
-const store = async (mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest) => {
-  const db = await new Promise<IDBDatabase>((ok, no) => {
-    const r = indexedDB.open('profit_photos', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('p');
-    r.onsuccess = () => ok(r.result);
-    r.onerror = () => no(r.error);
-  });
-  return new Promise<any>((ok, no) => {
-    const t = db.transaction('p', mode);
-    const r = run(t.objectStore('p'));
-    t.oncomplete = () => { db.close(); ok(r.result); };
-    t.onerror = t.onabort = () => { db.close(); no(t.error); };
-  });
+export const savePhoto = async (k: string, v: string) => { await writePhoto(k, v); queuePhoto(k, 'put'); };
+export const loadPhoto = async (k: string) => {
+  const local = await readPhoto(k);
+  if (local) return local;
+  const remote = await downloadPhoto(k);
+  if (remote) await writePhoto(k, remote);
+  return remote;
 };
-export const savePhoto = (k: string, v: string) => store('readwrite', (s) => s.put(v, k));
-export const loadPhoto = (k: string): Promise<string | undefined> => store('readonly', (s) => s.get(k));
-export const deletePhoto = (k: string) => store('readwrite', (s) => s.delete(k));
-export const clearPhotos = () => store('readwrite', (s) => s.clear());
+export const deletePhoto = async (k: string) => { await removePhoto(k); queuePhoto(k, 'del'); };
 
 export async function shrink(file: File): Promise<string> {
   const img = await createImageBitmap(file);

@@ -80,7 +80,7 @@ export default function Training({ notify }: { notify: (m: string) => void }) {
       await savePhoto(date, data);
       setPhoto(data);
       patch({ photo: true });
-      notify('Photo saved on this device');
+      notify('Photo saved');
     } catch { notify('Could not save that photo'); }
   };
 
@@ -164,7 +164,7 @@ export default function Training({ notify }: { notify: (m: string) => void }) {
             </label>
             {photo && <button onClick={() => deletePhoto(date).then(() => { setPhoto(undefined); patch({ photo: false }); }).catch(() => notify('Could not delete the photo'))} className="text-xs text-slate-400 hover:text-rose-400">Delete</button>}
           </div>
-          <p className="text-[11px] text-slate-500">Photos stay on this device. A day counts toward your streak with a ticked box or a photo.</p>
+          <p className="text-[11px] text-slate-500">Photos are saved privately to your account. A day counts toward your streak with a ticked box or a photo.</p>
         </div>
       </div>
 

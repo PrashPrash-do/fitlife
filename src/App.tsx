@@ -35,7 +35,7 @@ import {
 } from 'lucide-react';
 import { isNativeAndroid, readToday } from './health';
 import Training from './Training';
-import { clearPhotos } from './training';
+import { deleteAccount, eraseData, logOut } from './cloud';
 
 // --- INITIAL SAMPLE DATA ---
 const INITIAL_FOOD_LOG: any[] = [];
@@ -1898,7 +1898,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-emerald-500"
                 />
                 <p className="text-[11px] text-slate-500 mt-1">
-                  Free key at aistudio.google.com/apikey. Stored only on this device; photos go straight to Google, nowhere else.
+                  Free key at aistudio.google.com/apikey. The key stays on this device; food scan photos go straight to Google.
                 </p>
               </div>
               <div>
@@ -1926,16 +1926,26 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
               >
                 Save
               </button>
+              <button onClick={() => logOut()} className="w-full bg-slate-800 hover:bg-slate-700 text-white font-semibold py-2 rounded-xl text-xs">
+                Log out
+              </button>
               <button
                 onClick={() => {
-                  if (confirm('Erase ALL ProFit data on this device?')) {
-                    ['profit_profile', 'profit_food_log', 'profit_weight_log', 'profit_activity', 'profit_train_prefs', 'profit_train_plan', 'profit_train_days', 'profit_train_routine'].forEach((k) => localStorage.removeItem(k));
-                    clearPhotos().catch(() => {}).finally(() => location.reload());
-                  }
+                  if (confirm('Erase ALL your ProFit data, on this device and in the cloud?'))
+                    eraseData().then(() => location.reload()).catch(() => showToast('Could not erase. Check your internet connection.'));
                 }}
                 className="w-full bg-slate-800 hover:bg-rose-600 text-slate-200 font-semibold py-2 rounded-xl text-xs transition"
               >
                 Erase all data
+              </button>
+              <button
+                onClick={() => {
+                  if (confirm('Permanently delete your account and all its data? This cannot be undone.'))
+                    deleteAccount().catch(() => showToast('Could not delete the account. Check your internet connection.'));
+                }}
+                className="w-full text-rose-400 font-semibold py-2 text-xs"
+              >
+                Delete my account
               </button>
             </div>
           </div>

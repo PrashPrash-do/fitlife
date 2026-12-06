@@ -7,7 +7,8 @@ Changes from the original file: no fake sample data; Gemini key + model set in S
 real error messages from the AI; per-day food log; activity entered manually per day; weight history + chart; first-run goal setup.
 Android app: syncs today's steps, active calories, heart rate and workouts from Health Connect (needs Android 8+).
 Workout tab: weekly exercise planner (gym, bodybuilding, calisthenics, home, circuit), daily checklist and routine, monthly sheet.
-Training tab: exercise planner, daily and monthly sheets, routine checklist, daily photos and streaks (stored on-device).
+Training tab: exercise planner, daily and monthly sheets, routine checklist, daily photos and streaks.
+Accounts and cloud sync: Supabase (schema in supabase/schema.sql).
 Not done: real home-screen widgets (native Android work).
 
 ---
