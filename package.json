@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8",
+    "@capacitor/browser": "^8",
     "@capacitor/cli": "^8.6.3",
     "@capacitor/core": "^8.6.3",
     "@capgo/capacitor-health": "^8.14.1",

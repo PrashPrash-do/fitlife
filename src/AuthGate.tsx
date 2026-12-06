@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { push, startSync, supabase } from './cloud';
 import App from './App';
+import { listenForSignIn, signInWith } from './social';
 
 const field = 'w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-500';
 const Screen = ({ children }: { children: React.ReactNode }) => (
@@ -27,6 +28,8 @@ export default function AuthGate() {
     const { data } = supabase.auth.onAuthStateChange((_event, session) => setUser(session?.user.id ?? null));
     return () => data.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => listenForSignIn(setMessage), []);
 
   useEffect(() => {
     if (!user) { setReady(''); return; }
@@ -70,18 +73,28 @@ export default function AuthGate() {
   );
   if (user !== null) return <Screen><p className="text-sm text-slate-400">Loading…</p></Screen>;
 
+  const social = async (p: 'google') => { setMessage(''); setMessage(await signInWith(p)); };
+  const pill = 'flex-1 flex items-center justify-center gap-2 bg-slate-950 hover:bg-slate-800 border border-slate-700 rounded-full py-2.5 text-sm font-semibold text-white';
+
   return (
     <Screen>
-      <p className="text-sm text-slate-400">{signup ? 'Create your account' : 'Log in to your account'}</p>
+      <p className="text-sm text-slate-300">Sign in or create your account using Google, or any email address</p>
+      <div className="flex">
+        <button type="button" onClick={() => social('google')} className={pill}>
+          <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.500 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.300 0-11.600-4.100-13.500-9.800l-7.900 6.100C6.500 42.600 14.600 48 24 48z"/></svg>
+          Google
+        </button>
+      </div>
+      <div className="flex items-center gap-3 text-xs text-slate-500"><span className="flex-1 h-px bg-slate-800" />Or continue with email<span className="flex-1 h-px bg-slate-800" /></div>
       <form onSubmit={submit} className="space-y-3">
         {signup && <input className={field} placeholder="Full name" aria-label="Full name" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} />}
-        <input className={field} type="email" placeholder="Email" aria-label="Email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input className={field} type="email" placeholder="Enter Email" aria-label="Email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <input className={field} type="password" placeholder="Password (8+ characters)" aria-label="Password" autoComplete={signup ? 'new-password' : 'current-password'} minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} />
-        <button disabled={busy} className="w-full bg-emerald-500 disabled:opacity-60 text-slate-950 font-bold py-2.5 rounded-xl text-sm">{busy ? 'Please wait…' : signup ? 'Sign up' : 'Log in'}</button>
+        <button disabled={busy} className="w-full bg-emerald-500 disabled:opacity-60 text-slate-950 font-bold py-2.5 rounded-full text-sm">{busy ? 'Please wait…' : signup ? 'Sign up' : 'Log in'}</button>
       </form>
       {message && <p role="alert" className="text-sm text-amber-300">{message}</p>}
-      <button onClick={() => { setSignup(!signup); setMessage(''); }} className="text-sm text-emerald-400">{signup ? 'I already have an account' : 'New here? Create an account'}</button>
-      <a href="./privacypolicy.html" className="block text-xs text-slate-500 underline">Privacy policy</a>
+      <button onClick={() => { setSignup(!signup); setMessage(''); }} className="block mx-auto text-sm text-emerald-400">{signup ? 'I already have an account' : 'New here? Create an account'}</button>
+      <p className="text-center text-[11px] text-slate-500">By signing in, you accept our <a href="./privacypolicy.html" className="underline">Privacy Policy</a>.</p>
     </Screen>
   );
 }

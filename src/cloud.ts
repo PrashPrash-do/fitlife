@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { clearPhotos, listPhotos, readPhoto } from './photos';
 
 // The publishable key is meant to ship in apps; Row Level Security protects the data.
-export const supabase = createClient('https://ilrhkmwjzmknajngwyqk.supabase.co', 'sb_publishable_Gkwd8LOra9yMoFhx5Qa-dw_9Wf6BYQm');
+export const supabase = createClient('https://ilrhkmwjzmknajngwyqk.supabase.co', 'sb_publishable_Gkwd8LOra9yMoFhx5Qa-dw_9Wf6BYQm', { auth: { flowType: 'pkce' } });
 
 export const DATA_KEYS = ['profit_profile', 'profit_food_log', 'profit_weight_log', 'profit_activity', 'profit_train_prefs', 'profit_train_plan', 'profit_train_days', 'profit_train_routine'];
 const OWNER = 'profit_owner';

@@ -20,6 +20,14 @@ const removals = [...plugin.matchAll(/android\.permission\.health\.(\w+)/g)]
   .join('\n');
 
 const manifest = 'android/app/src/main/AndroidManifest.xml';
+// Lets the browser return to the app after Google sign-in (com.prashanth.fitlife://auth).
+edit(manifest, /(<activity[\s\S]*?)(<\/activity>)/, `$1    <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.prashanth.fitlife" android:host="auth" />
+            </intent-filter>
+        $2`);
 edit(manifest, /<manifest /, '<manifest xmlns:tools="http://schemas.android.com/tools" ');
 edit(manifest, /<\/manifest>/, `${removals}\n</manifest>`);
 
