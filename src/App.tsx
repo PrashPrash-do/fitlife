@@ -76,7 +76,7 @@ const SAMPLE_MEAL_PRESETS = [
       { name: 'Low-Fat Paneer Bhurji (150g)', portion: '1 medium bowl', calories: 345, protein: 27, carbs: 8, fats: 22 },
       { name: 'Whole Wheat Phulka / Roti', portion: '2 pieces (70g)', calories: 220, protein: 7, carbs: 40, fats: 3 }
     ],
-    svgColor: '#10b981'
+    svgColor: '#C8FF00'
   },
   {
     id: 'chicken-bowl',
@@ -91,7 +91,7 @@ const SAMPLE_MEAL_PRESETS = [
       { name: 'Steamed Basmati Rice', portion: '1 cup (160g)', calories: 210, protein: 4, carbs: 46, fats: 1 },
       { name: 'Boiled Egg & Sautéed Veggies', portion: '1 egg + 100g veggies', calories: 115, protein: 4, carbs: 14, fats: 5 }
     ],
-    svgColor: '#3b82f6'
+    svgColor: '#2D9CDB'
   },
   {
     id: 'soya-oats',
@@ -105,7 +105,7 @@ const SAMPLE_MEAL_PRESETS = [
       { name: 'Boiled & Spiced Soya Chunks', portion: '60g dry weight', calories: 205, protein: 31, carbs: 19, fats: 1 },
       { name: 'Rolled Oats Khichdi with Peas', portion: '50g oats', calories: 225, protein: 7, carbs: 33, fats: 5 }
     ],
-    svgColor: '#f59e0b'
+    svgColor: '#FF7A1A'
   }
 ];
 
@@ -670,12 +670,12 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
       <header className="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80">
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+            <div className="w-10 h-10 rounded-xl bg-emerald-400 flex items-center justify-center shadow-lg shadow-emerald-500/20">
               <Dumbbell className="w-6 h-6 text-slate-950" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-lg font-bold tracking-tight text-white">ProFit AI</h1>
+                <h1 className="text-2xl font-extrabold uppercase leading-none whitespace-nowrap text-white">Pro<span className="text-emerald-400">Fit</span> AI</h1>
                 <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
                   Gym Edition
                 </span>
@@ -768,7 +768,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                           cy="60"
                           r="50"
                           fill="none"
-                          stroke="#1e293b"
+                          stroke="#1D2028"
                           strokeWidth="10"
                         />
                         <circle
@@ -776,7 +776,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                           cy="60"
                           r="50"
                           fill="none"
-                          stroke="#10b981"
+                          stroke="#C8FF00"
                           strokeWidth="10"
                           strokeLinecap="round"
                           strokeDasharray={314}
@@ -808,7 +808,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                       </div>
                       <div className="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-500"
+                          className="h-full bg-emerald-400 rounded-full transition-all duration-500"
                           style={{ width: `${proteinPercent}%` }}
                         />
                       </div>
@@ -900,7 +900,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                     </div>
                     <div className="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-gradient-to-r from-teal-500 to-emerald-400 rounded-full transition-all duration-500"
+                        className="h-full bg-emerald-400 rounded-full transition-all duration-500"
                         style={{ width: `${weightProgressPercent}%` }}
                       />
                     </div>
@@ -916,8 +916,8 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                   const Y = (v: number) => 56 - ((v - mn) / (mx - mn)) * 52;
                   return (
                     <svg viewBox="0 0 200 60" className="w-full h-14 mt-4">
-                      <line x1="4" x2="196" y1={Y(profile.goalWeight)} y2={Y(profile.goalWeight)} stroke="#f59e0b" strokeDasharray="4 3" strokeWidth="1" />
-                      <polyline fill="none" stroke="#34d399" strokeWidth="2" points={pts.map((w: any, i: number) => `${X(i)},${Y(w.kg)}`).join(' ')} />
+                      <line x1="4" x2="196" y1={Y(profile.goalWeight)} y2={Y(profile.goalWeight)} stroke="#FF7A1A" strokeDasharray="4 3" strokeWidth="1" />
+                      <polyline fill="none" stroke="#C8FF00" strokeWidth="2" points={pts.map((w: any, i: number) => `${X(i)},${Y(w.kg)}`).join(' ')} />
                     </svg>
                   );
                 })()}

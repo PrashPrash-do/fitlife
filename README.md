@@ -8,6 +8,7 @@ real error messages from the AI; per-day food log; activity entered manually per
 Android app: syncs today's steps, active calories, heart rate and workouts from Health Connect (needs Android 8+).
 Workout tab: weekly exercise planner (gym, bodybuilding, calisthenics, home, circuit), daily checklist and routine, monthly sheet.
 Training tab: exercise planner, daily and monthly sheets, routine checklist, daily photos and streaks.
+Design: dark base, neon lime accent, orange streaks, blue data (tailwind.config.js); Inter + Barlow Condensed fonts.
 Accounts and cloud sync: Supabase (schema in supabase/schema.sql).
 Not done: real home-screen widgets (native Android work).
 

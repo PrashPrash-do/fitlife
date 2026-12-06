@@ -6,8 +6,14 @@ import { listenForSignIn, signInWith } from './social';
 const field = 'w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-500';
 const Screen = ({ children }: { children: React.ReactNode }) => (
   <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
-    <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-3">
-      <h1 className="text-2xl font-extrabold text-emerald-400">ProFit AI</h1>
+    <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4 shadow-[0_0_60px_-20px_rgba(200,255,0,0.25)]">
+      <div>
+        <h1 className="text-5xl font-extrabold uppercase text-white leading-none">Pro<span className="text-emerald-400">Fit</span> AI</h1>
+        <p className="text-sm text-slate-400 mt-2">Scan meals. Hit your protein. Keep the streak.</p>
+      </div>
+      <div className="flex flex-wrap gap-2 text-[11px] font-semibold">
+        {['AI meal scan', 'Workout planner', 'Daily streaks'].map((t) => <span key={t} className="px-2.5 py-1 rounded-full bg-slate-800 text-slate-200">{t}</span>)}
+      </div>
       {children}
     </div>
   </div>
@@ -78,7 +84,7 @@ export default function AuthGate() {
 
   return (
     <Screen>
-      <p className="text-sm text-slate-300">Sign in or create your account using Google, or any email address</p>
+      <p className="text-sm text-slate-300">Sign in or create your account</p>
       <div className="flex">
         <button type="button" onClick={() => social('google')} className={pill}>
           <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.500 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.300 0-11.600-4.100-13.500-9.800l-7.900 6.100C6.500 42.600 14.600 48 24 48z"/></svg>

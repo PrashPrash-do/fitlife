@@ -1,12 +1,12 @@
 {
   "name": "ProFit AI",
   "short_name": "ProFit",
-  "description": "Calories, water, workouts, steps and weight goals — all stored on your phone.",
+  "description": "Calories, water, workouts, steps and weight goals, with your own account.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#020617",
-  "theme_color": "#10b981",
+  "background_color": "#0B0C0F",
+  "theme_color": "#C8FF00",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
