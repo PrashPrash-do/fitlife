@@ -31,3 +31,11 @@ edit(manifest, /(<activity[\s\S]*?)(<\/activity>)/, `$1    <intent-filter>
 edit(manifest, /<manifest /, '<manifest xmlns:tools="http://schemas.android.com/tools" ');
 edit(manifest, /<\/manifest>/, `${removals}\n</manifest>`);
 
+
+// ProFit AI launcher icon: replaces the default Capacitor icons.
+import { cpSync, readdirSync, existsSync } from 'node:fs';
+for (const d of readdirSync('scripts/android-icons')) {
+  cpSync(`scripts/android-icons/${d}`, `android/app/src/main/res/${d}`, { recursive: true });
+}
+const bg = 'android/app/src/main/res/values/ic_launcher_background.xml';
+if (existsSync(bg)) writeFileSync(bg, '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#0B0F0A</color>\n</resources>\n');

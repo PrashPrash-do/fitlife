@@ -33,7 +33,7 @@ export async function callAI(body: object): Promise<any> {
   throw new Error(AI_ERRORS[json.error] || 'The AI could not answer. Try again.');
 }
 
-export const DATA_KEYS = ['profit_profile', 'profit_food_log', 'profit_weight_log', 'profit_activity', 'profit_train_prefs', 'profit_train_plan', 'profit_train_days', 'profit_train_routine'];
+export const DATA_KEYS = ['profit_profile', 'profit_food_log', 'profit_weight_log', 'profit_activity', 'profit_train_prefs', 'profit_train_plan', 'profit_train_days', 'profit_train_routine', 'profit_coach_chat'];
 const OWNER = 'profit_owner';
 const SYNCED = 'profit_synced'; // last values known to be in the cloud
 const PENDING = 'profit_photo_pending'; // date -> 'put' | 'del'

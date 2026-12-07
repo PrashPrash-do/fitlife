@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Send, Sparkles } from 'lucide-react';
+import { Send, Sparkles, Trash2 } from 'lucide-react';
 import { callAI } from './cloud';
 import { streaks } from './training';
 
@@ -8,7 +8,8 @@ const read = (k: string, f: any) => { try { return JSON.parse(localStorage.getIt
 const QUICK = ['What should I eat to finish my protein today?', 'Rate my day so far', 'Give me a 20-minute workout I can do at home', 'Plan a cheap high-protein vegetarian day'];
 
 export default function Coach({ facts, withConsent }: { facts: Record<string, unknown>; withConsent: (run: () => void) => void }) {
-  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [msgs, setMsgsRaw] = useState<Msg[]>(() => read('profit_coach_chat', []));
+  const setMsgs = (m: Msg[]) => { const kept = m.slice(-40); setMsgsRaw(kept); try { localStorage.setItem('profit_coach_chat', JSON.stringify(kept)); } catch {} };
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [left, setLeft] = useState<number | null>(null);
@@ -46,6 +47,7 @@ export default function Coach({ facts, withConsent }: { facts: Record<string, un
       <div className="flex items-center gap-2">
         <Sparkles className="w-5 h-5 text-emerald-400" />
         <h2 className="text-lg font-bold text-white">AI Coach</h2>
+        {msgs.length > 0 && <button onClick={() => setMsgs([])} aria-label="Clear chat" className="ml-auto text-slate-400 hover:text-white p-1"><Trash2 className="w-4 h-4" /></button>}
       </div>
       <p className="text-xs text-slate-400">Ask about food, workouts and habits. The coach sees your targets and today's totals. AI can be wrong and this is not medical advice.</p>
 

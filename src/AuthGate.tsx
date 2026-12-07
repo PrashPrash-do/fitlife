@@ -30,6 +30,7 @@ export default function AuthGate() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [googleOn, setGoogleOn] = useState(false);
+  const [mode, setMode] = useState<'auth' | 'forgot' | 'reset'>('auth');
 
   // Show the Google button only once Google sign-in is switched on in Supabase.
   useEffect(() => {
@@ -40,7 +41,10 @@ export default function AuthGate() {
   }, []);
 
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => setUser(session?.user.id ?? null));
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') setMode('reset');
+      setUser(session?.user.id ?? null);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
 
@@ -79,6 +83,36 @@ export default function AuthGate() {
     }
   };
 
+  const recover = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setMessage('');
+    try {
+      if (mode === 'forgot') {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: 'https://prashprash-do.github.io/fitlife/' });
+        setMessage(error ? error.message : 'If that email has an account, a reset link is on its way. Open it on this device.');
+      } else {
+        const { error } = await supabase.auth.updateUser({ password });
+        if (error) setMessage(error.message);
+        else { setPassword(''); setMode('auth'); }
+      }
+    } catch {
+      setMessage('Could not connect. Check your internet connection.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (mode === 'reset' && user) return (
+    <Screen>
+      <p className="text-sm text-slate-300">Choose a new password</p>
+      <form onSubmit={recover} className="space-y-3">
+        <input className={field} type="password" placeholder="New password (8+ characters)" aria-label="New password" autoComplete="new-password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <button disabled={busy} className="w-full bg-emerald-500 disabled:opacity-60 text-slate-950 font-bold py-2.5 rounded-full text-sm">{busy ? 'Please wait…' : 'Save new password'}</button>
+      </form>
+      {message && <p role="alert" className="text-sm text-amber-300">{message}</p>}
+    </Screen>
+  );
   if (user && ready === user) return <App key={user} />;
   if (failed) return (
     <Screen>
@@ -87,6 +121,18 @@ export default function AuthGate() {
     </Screen>
   );
   if (user !== null) return <Screen><p className="text-sm text-slate-400">Loading…</p></Screen>;
+
+  if (mode === 'forgot') return (
+    <Screen>
+      <p className="text-sm text-slate-300">Enter your email and we will send a reset link.</p>
+      <form onSubmit={recover} className="space-y-3">
+        <input className={field} type="email" placeholder="Enter Email" aria-label="Email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <button disabled={busy} className="w-full bg-emerald-500 disabled:opacity-60 text-slate-950 font-bold py-2.5 rounded-full text-sm">{busy ? 'Please wait…' : 'Send reset link'}</button>
+      </form>
+      {message && <p role="alert" className="text-sm text-amber-300">{message}</p>}
+      <button onClick={() => { setMode('auth'); setMessage(''); }} className="block mx-auto text-sm text-emerald-400">Back to log in</button>
+    </Screen>
+  );
 
   const social = async (p: 'google') => { setMessage(''); setMessage(await signInWith(p)); };
   const pill = 'flex-1 flex items-center justify-center gap-2 bg-slate-950 hover:bg-slate-800 border border-slate-700 rounded-full py-2.5 text-sm font-semibold text-white';
@@ -112,6 +158,7 @@ export default function AuthGate() {
         <button disabled={busy} className="w-full bg-emerald-500 disabled:opacity-60 text-slate-950 font-bold py-2.5 rounded-full text-sm">{busy ? 'Please wait…' : signup ? 'Sign up' : 'Log in'}</button>
       </form>
       {message && <p role="alert" className="text-sm text-amber-300">{message}</p>}
+      {!signup && <button type="button" onClick={() => { setMode('forgot'); setMessage(''); }} className="block mx-auto text-sm text-slate-400 underline">Forgot password?</button>}
       <button onClick={() => { setSignup(!signup); setMessage(''); }} className="block mx-auto text-sm text-emerald-400">{signup ? 'I already have an account' : 'New here? Create an account'}</button>
       <p className="text-center text-[11px] text-slate-500">By signing in, you accept our <a href="./privacypolicy.html" className="underline">Privacy Policy</a>.</p>
     </Screen>
