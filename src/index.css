@@ -1,0 +1,18 @@
+@import '@fontsource-variable/inter';
+@import '@fontsource/barlow-condensed/600.css';
+@import '@fontsource/barlow-condensed/800.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; }
+body { font-family: 'Inter Variable', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+
+/* Big stat numbers and the logo use the condensed display face. */
+.font-extrabold:is(.text-xl, .text-2xl, .text-3xl, .text-4xl, .text-5xl), h1 { font-family: 'Barlow Condensed', 'Inter Variable', sans-serif; letter-spacing: 0.01em; }
+.font-extrabold:is(.text-xl, .text-2xl):not(h1) { font-size: 1.6em; line-height: 1; }
+
+/* Cards: flat panels separated by lighter fills, with a soft lime glow on the selected or primary one. */
+.rounded-2xl { border-radius: 1.25rem; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #C8FF00; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

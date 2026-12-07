@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, profit-ai]
   workflow_dispatch:
 
 permissions:
@@ -14,22 +14,36 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 20 }
+        with: { node-version: 22 }
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
+        with: { distribution: temurin, java-version: 21 }
       - name: Accept Android licenses (SDK is preinstalled on the runner)
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
       - name: Install dependencies
         run: npm install
+      - name: Build web app
+        run: npm run build
       - name: Add Android platform
-        run: npx cap add android && npx cap sync android
+        run: npx cap add android && node scripts/android-health.mjs && npx cap sync android
       - name: Build debug APK
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
-      - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk FitLife.apk
+      - name: Name the APK
+        id: ver
+        run: |
+          V=$(node -p "require('./package.json').version")
+          echo "v=$V" >> "$GITHUB_OUTPUT"
+          cp android/app/build/outputs/apk/debug/app-debug.apk FitLife.apk
+          cp FitLife.apk "ProFit-AI-v$V.apk"
       - uses: actions/upload-artifact@v4
         with: { name: FitLife-apk, path: FitLife.apk }
+      - name: Publish versioned release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.v }}
+          name: ProFit AI v${{ steps.ver.outputs.v }}
+          target_commitish: ${{ github.sha }}
+          files: ProFit-AI-v${{ steps.ver.outputs.v }}.apk
       - name: Publish to Releases (latest)
         uses: softprops/action-gh-release@v2
         with:
