@@ -10,7 +10,7 @@ Workout tab: weekly exercise planner (gym, bodybuilding, calisthenics, home, cir
 Training tab: exercise planner, daily and monthly sheets, routine checklist, daily photos and streaks.
 Design: dark base, neon lime accent, orange streaks, blue data (tailwind.config.js); Inter + Barlow Condensed fonts.
 Accounts and cloud sync: Supabase (schema in supabase/schema.sql).
-Not done: real home-screen widgets (native Android work).
+Not done: real home-screen widgets (native Android work), iOS app.
 
 ---
 
@@ -33,3 +33,18 @@ Calorie, water, workout, steps and weight-goal tracker. All data stays on your p
 
 ## Fitness band / Google Fit
 The Android APK reads from **Health Connect** (band and watch apps write into it) via `@capgo/capacitor-health`; see `src/health.ts` and `scripts/android-health.mjs`. On the web, enter totals manually.
+
+
+## Download (Android)
+
+- Latest APK: https://github.com/PrashPrash-do/fitlife/releases/download/latest/FitLife.apk
+- Version 3.0.0: https://github.com/PrashPrash-do/fitlife/releases/tag/v3.0.0 (file `ProFit-AI-v3.0.0.apk`)
+- All versions: https://github.com/PrashPrash-do/fitlife/releases
+
+To publish a new version, change `version` in `package.json` and push; the build creates a release named `v<version>`.
+Install steps: download the APK on your phone, open it, and allow "install unknown apps" for your browser if asked.
+
+## AI
+
+The AI food scan and AI Coach call the Supabase function in `supabase/functions/ai` (Gemini `gemini-2.5-flash-lite`, 20 requests per user per day).
+Set the secret `GEMINI_API_KEY` in Supabase: Edge Functions, Secrets. Users can also paste their own Gemini key in Settings.

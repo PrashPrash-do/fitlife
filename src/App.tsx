@@ -30,12 +30,14 @@ import {
   Filter,
   Footprints,
   LayoutGrid,
-  Download,
   Settings as SettingsIcon
 } from 'lucide-react';
 import { isNativeAndroid, readToday } from './health';
 import Training from './Training';
-import { deleteAccount, eraseData, logOut } from './cloud';
+import { callAI, deleteAccount, eraseData, logOut } from './cloud';
+import Coach from './Coach';
+import { shrink } from './training';
+import pkg from '../package.json';
 
 // --- INITIAL SAMPLE DATA ---
 const INITIAL_FOOD_LOG: any[] = [];
@@ -296,7 +298,8 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
 
   // Install APK / PWA Guide Modal
-  const [showInstallModal, setShowInstallModal] = useState(false);
+  const [aiConsentOpen, setAiConsentOpen] = useState(false);
+  const pendingAi = useRef<null | (() => void)>(null);
 
   // AI Food Scanner State
   const [uploadedImage, setUploadedImage] = useState(null);
@@ -469,15 +472,37 @@ export default function App() {
     setScanResult(null);
     setUploadedMimeType(file.type);
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = reader.result;
-      setUploadedImage(dataUrl);
-      const base64 = dataUrl.split(',')[1];
-      setUploadedBase64(base64);
-      analyzeFoodWithGemini(base64, file.type);
-    };
-    reader.readAsDataURL(file);
+    shrink(file)
+      .then((dataUrl) => {
+        setUploadedMimeType('image/jpeg');
+        setUploadedImage(dataUrl);
+        const base64 = dataUrl.split(',')[1];
+        setUploadedBase64(base64);
+        analyzeFoodWithGemini(base64, 'image/jpeg');
+      })
+      .catch(() => setScanError('Could not read that photo. Try another one.'));
+  };
+
+  const withAiConsent = (run: () => void) => {
+    let ok = false;
+    try { ok = localStorage.getItem('profit_ai_consent') === '1'; } catch { /* ignore */ }
+    if (ok) return run();
+    pendingAi.current = run;
+    setAiConsentOpen(true);
+  };
+
+  // Built-in AI: the photo goes to the ProFit server function, which holds the Gemini key.
+  const scanOnServer = async (base64Data: string, mimeType: string) => {
+    setIsAnalyzing(true);
+    setScanError('');
+    try {
+      const r = await callAI({ kind: 'scan', image: base64Data, mime: mimeType });
+      setScanResult(r.result);
+    } catch (err: any) {
+      setScanError(err?.message || 'Could not analyze the photo.');
+    } finally {
+      setIsAnalyzing(false);
+    }
   };
 
   // Call Gemini Vision API to analyze food photo
@@ -486,9 +511,8 @@ export default function App() {
     setScanError('');
 
     if (!aiKey) {
-      setScanError('Add your free Gemini API key in Settings (gear icon) to scan photos.');
-      setShowSettings(true);
       setIsAnalyzing(false);
+      withAiConsent(() => scanOnServer(base64Data, mimeType || 'image/jpeg'));
       return;
     }
     const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(aiModel)}:generateContent`;
@@ -556,7 +580,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
       const parsed = JSON.parse(rawText);
       setScanResult(parsed);
     } catch (err: any) {
-      setScanError(`Could not analyze the photo: ${err?.message || 'unknown error'}. Check your API key/model in Settings, or use the presets below.`);
+      setScanError(`Could not analyze the photo: ${err?.message || 'unknown error'}. Check your API key/model in Settings, or pick a common meal below.`);
     } finally {
       setIsAnalyzing(false);
     }
@@ -691,7 +715,8 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
               { id: 'scanner', label: 'AI Food Scanner', icon: Camera },
               { id: 'kitchen', label: 'Protein Kitchen', icon: ChefHat },
               { id: 'training', label: 'Training & Streak', icon: Dumbbell },
-              { id: 'devices', label: 'Watch & Widgets', icon: Watch }
+              { id: 'coach', label: 'AI Coach', icon: Sparkles },
+              { id: 'devices', label: 'Devices', icon: Watch }
             ].map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
@@ -718,14 +743,6 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
             title="Settings"
           >
             <SettingsIcon className="w-4 h-4" />
-          </button>
-          {/* Install App / APK Button */}
-          <button
-            onClick={() => setShowInstallModal(true)}
-            className="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-emerald-400 border border-emerald-500/30 px-3 py-2 rounded-xl text-xs font-semibold transition"
-          >
-            <Download className="w-4 h-4" />
-            <span>Install App / APK</span>
           </button>
         </div>
       </header>
@@ -1232,7 +1249,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                   {/* Instant 1-Click Sample Meals for Testing */}
                   <div>
                     <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2.5">
-                      Or Test With 1-Click Gym Meal Presets:
+                      Or pick a common gym meal:
                     </p>
                     <div className="space-y-2">
                       {SAMPLE_MEAL_PRESETS.map((preset) => (
@@ -1248,7 +1265,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                             </p>
                           </div>
                           <span className="text-[11px] bg-slate-900 text-emerald-400 px-2.5 py-1 rounded-lg font-semibold">
-                            Analyze
+                            Select
                           </span>
                         </button>
                       ))}
@@ -1355,7 +1372,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                       <Sparkles className="w-10 h-10 text-emerald-400/70 mb-3" />
                       <h3 className="text-base font-bold text-white">Ready to Analyze Your Plate</h3>
                       <p className="text-xs text-slate-400 max-w-sm mt-1">
-                        Upload a photo of your food on the left, or click any of the 3 sample gym meals to see instant calorie and protein detection.
+                        Upload a photo of your food on the left, or pick one of the common gym meals.
                       </p>
                     </div>
                   )}
@@ -1541,11 +1558,11 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
           </div>
         )}
 
-        {/* ================= TAB 4: WATCH SYNC & ANDROID HOME SCREEN WIDGETS ================= */}
+        {/* ================= TAB: DEVICES (Health Connect) ================= */}
         {activeTab === 'devices' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Left 6 Cols: Health Connect & Wearable Sync Manager */}
-            <div className="lg:col-span-6 bg-slate-900/90 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
+            <div className="lg:col-span-12 max-w-3xl bg-slate-900/90 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h2 className="text-lg font-bold text-white flex items-center gap-2">
@@ -1590,116 +1607,30 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                 ))}
               </div>
             </div>
-
-            {/* Right 6 Cols: Interactive Android Home Screen Widget Preview */}
-            <div className="lg:col-span-6 bg-slate-900/90 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
-              <div className="mb-4">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">
-                  Jetpack Glance Home Screen Widgets
-                </span>
-                <h2 className="text-lg font-bold text-white mt-2">Android Home Screen Widget Preview</h2>
-                <p className="text-xs text-slate-400">
-                  Live preview of how your ProFit AI widgets look on your Android phone home screen.
-                </p>
-              </div>
-
-              {/* Simulated Phone Wallpaper Container */}
-              <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950/30 border border-slate-800 rounded-3xl p-5 space-y-4">
-                {/* 4x2 Full Macro & Step Widget */}
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1.5">
-                    4×2 ProFit Daily Tracker Widget
-                  </p>
-                  <div className="bg-slate-900/95 backdrop-blur-md border border-slate-700/80 rounded-2xl p-4 shadow-2xl">
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-lg bg-emerald-500 flex items-center justify-center">
-                          <Dumbbell className="w-3.5 h-3.5 text-slate-950" />
-                        </div>
-                        <span className="text-xs font-bold text-white">ProFit AI</span>
-                      </div>
-                      <button
-                        onClick={() => setActiveTab('scanner')}
-                        className="bg-emerald-500 text-slate-950 text-[11px] font-bold px-2.5 py-1 rounded-lg flex items-center gap-1"
-                      >
-                        <Camera className="w-3 h-3" /> Snap Meal
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2 text-center">
-                      <div className="bg-slate-950 p-2.5 rounded-xl">
-                        <p className="text-[10px] text-slate-400">Kcal Left</p>
-                        <p className="text-base font-extrabold text-white">{remainingCalories}</p>
-                      </div>
-                      <div className="bg-emerald-500/15 border border-emerald-500/30 p-2.5 rounded-xl">
-                        <p className="text-[10px] text-emerald-400 font-semibold">Protein</p>
-                        <p className="text-base font-extrabold text-emerald-400">
-                          {totals.protein}/{profile.proteinTarget}g
-                        </p>
-                      </div>
-                      <div className="bg-slate-950 p-2.5 rounded-xl">
-                        <p className="text-[10px] text-slate-400">Steps</p>
-                        <p className="text-base font-extrabold text-sky-400">{activity.steps.toLocaleString()}</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 2x2 Compact Protein & Quick Log Widget */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1.5">
-                      2×2 Protein Ring Widget
-                    </p>
-                    <div className="bg-slate-900/95 border border-slate-700/80 rounded-2xl p-3.5 shadow-xl flex flex-col justify-between h-32">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-emerald-400">Protein Goal</span>
-                        <span className="text-xs font-bold text-white">{proteinPercent}%</span>
-                      </div>
-                      <div>
-                        <p className="text-xl font-extrabold text-white">
-                          {totals.protein}g <span className="text-xs font-normal text-slate-400">/ {profile.proteinTarget}g</span>
-                        </p>
-                        <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden mt-1.5">
-                          <div className="h-full bg-emerald-400 rounded-full" style={{ width: `${proteinPercent}%` }} />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1.5">
-                      2×2 Weight & Burn Widget
-                    </p>
-                    <div className="bg-slate-900/95 border border-slate-700/80 rounded-2xl p-3.5 shadow-xl flex flex-col justify-between h-32">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-teal-400">Goal: {profile.goalWeight}kg</span>
-                        <Scale className="w-3.5 h-3.5 text-teal-400" />
-                      </div>
-                      <div>
-                        <p className="text-xl font-extrabold text-white">{profile.currentWeight} kg</p>
-                        <p className="text-[11px] text-orange-400 font-medium mt-0.5">
-                          🔥 {activity.activeCalories} active kcal
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
           </div>
         )}
         {activeTab === 'training' && <Training notify={showToast} />}
+        {activeTab === 'coach' && (
+          <Coach
+            withConsent={withAiConsent}
+            facts={{
+              calorieTarget: profile.calorieTarget, proteinTargetG: profile.proteinTarget,
+              caloriesEatenToday: totals.calories, proteinEatenTodayG: totals.protein,
+              currentWeightKg: profile.currentWeight, goalWeightKg: profile.goalWeight, stepsToday: activity.steps,
+            }}
+          />
+        )}
       </main>
 
       {/* Mobile Bottom Navigation Bar */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 px-2 py-2 flex justify-around">
         {[
           { id: 'dashboard', label: 'Home', icon: Activity },
-          { id: 'scanner', label: 'AI Scan', icon: Camera },
-          { id: 'kitchen', label: 'Protein Chef', icon: ChefHat },
-          { id: 'training', label: 'Training', icon: Dumbbell },
-          { id: 'devices', label: 'Widgets', icon: Watch }
+          { id: 'scanner', label: 'Scan', icon: Camera },
+          { id: 'kitchen', label: 'Chef', icon: ChefHat },
+          { id: 'training', label: 'Train', icon: Dumbbell },
+          { id: 'coach', label: 'Coach', icon: Sparkles },
+          { id: 'devices', label: 'Devices', icon: Watch }
         ].map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -1888,7 +1819,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
             </div>
             <div className="space-y-3">
               <div>
-                <label className="block text-xs text-slate-400 mb-1">Gemini API key</label>
+                <label className="block text-xs text-slate-400 mb-1">Your own Gemini API key (optional)</label>
                 <input
                   type="password"
                   autoComplete="off"
@@ -1898,7 +1829,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-emerald-500"
                 />
                 <p className="text-[11px] text-slate-500 mt-1">
-                  Free key at aistudio.google.com/apikey. The key stays on this device; food scan photos go straight to Google.
+                  Free key at aistudio.google.com/apikey. Leave empty to use ProFit's built-in AI (20 requests a day). A free key from aistudio.google.com/apikey gives unlimited use. It stays on this device.
                 </p>
               </div>
               <div>
@@ -1947,48 +1878,27 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
               >
                 Delete my account
               </button>
+              <p className="text-center text-[11px] text-slate-600">ProFit AI v{pkg.version}</p>
             </div>
           </div>
         </div>
       )}
 
-      {/* Install App / APK Roadmap Modal */}
-      {showInstallModal && (
+      {/* First-use notice for the built-in AI */}
+      {aiConsentOpen && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <Smartphone className="w-5 h-5 text-emerald-400" />
-                Install on Phone & Build Native APK
-              </h3>
-              <button onClick={() => setShowInstallModal(false)} className="text-slate-400 hover:text-white">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-3 text-xs text-slate-300">
-              <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800">
-                <p className="font-bold text-emerald-400 mb-1">Option 1: Instant Phone App (PWA - Zero Coding)</p>
-                <p>
-                  Open the hosted link in <strong>Chrome on Android</strong> or{' '}
-                  <strong>Safari on iPhone</strong>, tap the menu, and select <strong>"Add to Home Screen"</strong>. It installs
-                  like a native full-screen app!
-                </p>
-              </div>
-
-              <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800">
-                <p className="font-bold text-sky-400 mb-1">Option 2: Generate a Play Store .APK with Watch & Widget Support</p>
-                <p>
-                  This repo's GitHub Actions workflow wraps the app with Capacitor and builds <strong>FitLife.apk</strong> automatically; download it from the repo's <strong>Releases</strong> page and install it. The Android app syncs today's activity from Health Connect; real home-screen widgets still need to be added.</p>
-              </div>
-            </div>
-
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-3">
+            <h3 className="text-lg font-bold text-white">Before you use the AI</h3>
+            <p className="text-sm text-slate-300">
+              Photos and messages you send to the AI go to Google's Gemini service. On Google's free service, Google may use this content to improve its products. Do not send anything you want kept private.
+            </p>
             <button
-              onClick={() => setShowInstallModal(false)}
-              className="w-full mt-4 bg-emerald-500 text-slate-950 font-bold py-2.5 rounded-xl text-sm"
+              onClick={() => { try { localStorage.setItem('profit_ai_consent', '1'); } catch { /* ignore */ } setAiConsentOpen(false); pendingAi.current?.(); pendingAi.current = null; }}
+              className="w-full bg-emerald-500 text-slate-950 font-bold py-2.5 rounded-xl text-sm"
             >
-              Got It
+              I understand
             </button>
+            <button onClick={() => { pendingAi.current = null; setAiConsentOpen(false); setIsAnalyzing(false); }} className="w-full bg-slate-800 text-slate-200 font-semibold py-2 rounded-xl text-xs">Not now</button>
           </div>
         </div>
       )}

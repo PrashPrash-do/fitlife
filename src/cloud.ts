@@ -2,7 +2,36 @@ import { createClient } from '@supabase/supabase-js';
 import { clearPhotos, listPhotos, readPhoto } from './photos';
 
 // The publishable key is meant to ship in apps; Row Level Security protects the data.
-export const supabase = createClient('https://ilrhkmwjzmknajngwyqk.supabase.co', 'sb_publishable_Gkwd8LOra9yMoFhx5Qa-dw_9Wf6BYQm', { auth: { flowType: 'pkce' } });
+export const SUPABASE_URL = 'https://ilrhkmwjzmknajngwyqk.supabase.co';
+export const SUPABASE_KEY = 'sb_publishable_Gkwd8LOra9yMoFhx5Qa-dw_9Wf6BYQm';
+export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce' } });
+
+const AI_ERRORS: Record<string, string> = {
+  daily_limit: "You've used today's 20 free AI requests. They reset at midnight. Add your own Gemini key in Settings for unlimited use.",
+  ai_busy: 'The AI is busy right now. Try again in a minute.',
+  ai_not_configured: 'The AI is not switched on yet.',
+  login_required: 'Please log in again.',
+  bad_image: 'That photo could not be used. Try another one.',
+};
+
+// Calls the ProFit AI server function (the Gemini key stays on the server).
+export async function callAI(body: object): Promise<any> {
+  const token = (await supabase.auth.getSession()).data.session?.access_token;
+  if (!token) throw new Error('Please log in again.');
+  let res: Response;
+  try {
+    res = await fetch(`${SUPABASE_URL}/functions/v1/ai`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error('Could not connect. Check your internet connection.');
+  }
+  const json = await res.json().catch(() => ({}));
+  if (res.ok) return json;
+  throw new Error(AI_ERRORS[json.error] || 'The AI could not answer. Try again.');
+}
 
 export const DATA_KEYS = ['profit_profile', 'profit_food_log', 'profit_weight_log', 'profit_activity', 'profit_train_prefs', 'profit_train_plan', 'profit_train_days', 'profit_train_routine'];
 const OWNER = 'profit_owner';

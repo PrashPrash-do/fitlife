@@ -23,3 +23,24 @@ language sql security definer set search_path = '' as
 $$ delete from auth.users where id = auth.uid() $$;
 revoke execute on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
+
+-- AI usage limit (used by supabase/functions/ai)
+create table public.ai_usage (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  day date not null,
+  count int not null default 0,
+  primary key (user_id, day)
+);
+alter table public.ai_usage enable row level security;
+revoke all on public.ai_usage from anon, authenticated;
+create function public.bump_ai_usage(p_user uuid, p_limit int) returns int
+language sql security definer set search_path = '' as
+$$
+  insert into public.ai_usage (user_id, day, count)
+  values (p_user, (now() at time zone 'Asia/Kolkata')::date, 1)
+  on conflict (user_id, day) do update set count = public.ai_usage.count + 1
+    where public.ai_usage.count < p_limit
+  returning count
+$$;
+revoke execute on function public.bump_ai_usage(uuid, int) from public, anon, authenticated;
+grant execute on function public.bump_ai_usage(uuid, int) to service_role;
