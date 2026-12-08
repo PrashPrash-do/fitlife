@@ -35,6 +35,27 @@ const SCAN_SCHEMA = {
   required: ["mealTitle", "totalCalories", "totalProtein", "totalCarbs", "totalFats", "gymTip", "items"],
 };
 
+const PANTRY_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    ingredients: { type: "ARRAY", items: { type: "STRING" } },
+    meals: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          title: { type: "STRING" }, why: { type: "STRING" }, minutes: { type: "NUMBER" }, protein: { type: "NUMBER" },
+          calories: { type: "NUMBER" }, carbs: { type: "NUMBER" }, fats: { type: "NUMBER" },
+          uses: { type: "ARRAY", items: { type: "STRING" } }, missing: { type: "ARRAY", items: { type: "STRING" } },
+          steps: { type: "ARRAY", items: { type: "STRING" } },
+        },
+        required: ["title", "minutes", "protein", "calories", "carbs", "fats", "uses", "missing", "steps"],
+      },
+    },
+  },
+  required: ["ingredients", "meals"],
+};
+
 const COACH_PROMPT = `You are ProFit Coach, a friendly fitness and nutrition coach inside a gym app, mostly for people in India.
 Give short, practical answers (under 150 words). Use the user's data below when it helps. Suggest Indian foods and budget-friendly options when relevant.
 You are not a doctor: never diagnose, never recommend extreme diets, fasting or supplements in doses, and tell the user to see a doctor for pain, injury, illness, pregnancy or eating-disorder worries.
@@ -69,6 +90,27 @@ Deno.serve(async (req) => {
     request = {
       contents: [{ role: "user", parts: [{ text: SCAN_PROMPT }, { inlineData: { mimeType: body.mime, data: body.image } }] }],
       generationConfig: { responseMimeType: "application/json", responseSchema: SCAN_SCHEMA, temperature: 0.2 },
+    };
+  } else if (body?.kind === "pantry") {
+    const items = (Array.isArray(body.items) ? body.items : []).filter((x: unknown) => typeof x === "string").map((x: string) => x.trim().slice(0, 40)).filter(Boolean).slice(0, 40);
+    const hasImage = typeof body.image === "string" && body.image.length >= 100;
+    const okMime = ["image/jpeg", "image/png", "image/webp"].includes(body.mime);
+    if (hasImage && (body.image.length > 2_000_000 || !okMime)) return reply(400, { error: "bad_image" });
+    if (!hasImage && !items.length) return reply(400, { error: "bad_request" });
+    const diet = ["veg", "egg", "nonveg", "vegan"].includes(body.diet) ? body.diet : "nonveg";
+    const dietText = { veg: "vegetarian (no egg, meat or fish)", egg: "vegetarian that eats eggs (no meat or fish)", nonveg: "non-vegetarian", vegan: "vegan (no animal products)" }[diet as "veg" | "egg" | "nonveg" | "vegan"];
+    const left = Number.isFinite(body.proteinLeft) ? Math.max(0, Math.min(300, Math.round(body.proteinLeft))) : 0;
+    const prompt = `You help people in India cook high-protein meals for a fitness app.
+${hasImage ? "Look at the photo and list the food ingredients you can clearly see in 'ingredients'. Also use the typed list below." : "Use only the typed list below; return it in 'ingredients'."}
+Typed ingredients: ${items.length ? items.join(", ") : "none"}.
+Diet: ${dietText}. Never suggest anything outside this diet.
+Suggest 4 realistic meals, each a single serving, that are mostly made from these ingredients. Assume the user also has salt, oil, water and common spices.
+Prefer high protein (the user still needs about ${left} g protein today). Give honest estimates of protein, calories, carbs and fats per serving, 3-5 short cooking steps, 'uses' (from their ingredients) and up to 3 optional 'missing' extras. Keep titles short.`;
+    const parts: Record<string, unknown>[] = [{ text: prompt }];
+    if (hasImage) parts.push({ inlineData: { mimeType: body.mime, data: body.image } });
+    request = {
+      contents: [{ role: "user", parts }],
+      generationConfig: { responseMimeType: "application/json", responseSchema: PANTRY_SCHEMA, temperature: 0.5 },
     };
   } else if (body?.kind === "coach") {
     const msgs = Array.isArray(body.messages) ? body.messages.slice(-10) : [];
@@ -115,7 +157,7 @@ Deno.serve(async (req) => {
   if (!text) return reply(502, { error: "ai_empty" });
 
   const remaining = DAILY_LIMIT - used;
-  if (body.kind === "scan") {
+  if (body.kind === "scan" || body.kind === "pantry") {
     try { return reply(200, { result: JSON.parse(text), remaining }); } catch { return reply(502, { error: "ai_failed" }); }
   }
   return reply(200, { text, remaining });

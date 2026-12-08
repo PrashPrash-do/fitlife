@@ -37,6 +37,8 @@ import { checkForUpdate, installUpdate, type UpdateInfo } from './update';
 import Training from './Training';
 import { callAI, deleteAccount, eraseData, logOut } from './cloud';
 import Coach from './Coach';
+import Macros from './Macros';
+import Pantry from './Pantry';
 import { shrink } from './training';
 import pkg from '../package.json';
 
@@ -674,6 +676,23 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
     setActiveTab('dashboard');
   };
 
+  const logPantryMeal = (m: any) => {
+    const entry = {
+      id: Date.now().toString(),
+      date: todayKey(),
+      name: m.title,
+      mealType: 'Meal',
+      calories: Math.round(m.calories),
+      protein: Math.round(m.protein),
+      carbs: Math.round(m.carbs),
+      fats: Math.round(m.fats),
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      source: 'Pantry idea'
+    };
+    setFoodLog((prev: any[]) => [entry, ...prev]);
+    showToast(`Logged "${entry.name}" (+${entry.protein}g protein)`);
+  };
+
   // Manual Food Entry Submit
   const handleAddManualFood = (e) => {
     e.preventDefault();
@@ -773,6 +792,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
               { id: 'dashboard', label: 'Dashboard', icon: Activity },
               { id: 'scanner', label: 'AI Food Scanner', icon: Camera },
               { id: 'kitchen', label: 'Protein Kitchen', icon: ChefHat },
+              { id: 'macros', label: 'Macros', icon: Scale },
               { id: 'training', label: 'Training & Streak', icon: Dumbbell },
               { id: 'coach', label: 'AI Coach', icon: Sparkles },
               { id: 'devices', label: 'Devices', icon: Watch }
@@ -844,6 +864,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                     <p className="text-[11px] text-slate-400 mt-2">
                       {hc.connected ? `Synced ${new Date(hc.last).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.` : 'Not connected yet.'}
                       {steps === 0 && <button onClick={() => setShowHcHelp(true)} className="ml-1 text-emerald-400 underline">Steps not showing?</button>}
+                      <button onClick={() => setActiveTab('devices')} className="ml-2 text-emerald-400 underline">Devices</button>
                     </p>
                   )}
                 </div>
@@ -1482,6 +1503,12 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
         {/* ================= TAB 3: GYM-ONLY HIGH-PROTEIN KITCHEN & PLAYLISTS ================= */}
         {activeTab === 'kitchen' && (
           <div className="space-y-6">
+            <Pantry
+              diet={readLS('profit_macro_prefs', {}).diet || 'nonveg'}
+              proteinLeft={Math.max(0, profile.proteinTarget - totals.protein)}
+              withConsent={withAiConsent}
+              onLog={logPantryMeal}
+            />
             {/* Header & Playlist Filter */}
             <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
               <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -1706,6 +1733,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
             </div>
           </div>
         )}
+        {activeTab === 'macros' && <Macros profile={profile} setProfile={setProfile} totals={totals} notify={showToast} />}
         {activeTab === 'training' && <Training notify={showToast} />}
         {activeTab === 'coach' && (
           <Coach
@@ -1725,9 +1753,9 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
           { id: 'dashboard', label: 'Home', icon: Activity },
           { id: 'scanner', label: 'Scan', icon: Camera },
           { id: 'kitchen', label: 'Chef', icon: ChefHat },
+          { id: 'macros', label: 'Macros', icon: Scale },
           { id: 'training', label: 'Train', icon: Dumbbell },
-          { id: 'coach', label: 'Coach', icon: Sparkles },
-          { id: 'devices', label: 'Devices', icon: Watch }
+          { id: 'coach', label: 'Coach', icon: Sparkles }
         ].map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;

@@ -7,13 +7,13 @@ A free fitness and nutrition tracker for gym-goers: scan meals with AI, hit your
 
 ## Screenshots
 
-| Home | Scan | Chef |
+| Home | Scan | Cook with what you have |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/home.png" width="240" alt="Home: calories, protein and weight progress"> | <img src="docs/screenshots/scan.png" width="240" alt="Scan a meal photo with AI"> | <img src="docs/screenshots/chef.png" width="240" alt="High-protein recipes with videos"> |
+| <img src="docs/screenshots/home.png" width="240" alt="Home: steps, calories and protein"> | <img src="docs/screenshots/scan.png" width="240" alt="Scan a meal photo with AI"> | <img src="docs/screenshots/pantry.png" width="240" alt="High-protein meals from your ingredients"> |
 
-| Train | Coach |
-|:---:|:---:|
-| <img src="docs/screenshots/train.png" width="240" alt="Workout planner and streaks"> | <img src="docs/screenshots/coach.png" width="240" alt="AI Coach chat"> |
+| Macros | Train | Coach |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/macros.png" width="240" alt="Macro targets and daily minimums"> | <img src="docs/screenshots/train.png" width="240" alt="Workout planner and streaks"> | <img src="docs/screenshots/coach.png" width="240" alt="AI Coach chat"> |
 
 *Screenshots show sample data.*
 
@@ -21,6 +21,10 @@ A free fitness and nutrition tracker for gym-goers: scan meals with AI, hit your
 
 - **AI meal scan:** photograph a plate and get calories, protein, carbs and fats. Review, then log it.
 - **AI Coach:** chat about food, workouts and habits. It knows your targets and today's totals.
+- **Macros:** daily calorie, protein, carb and fat targets worked out from your body and goal, with daily minimums and a macro cheat sheet (ISSN, National Academies, ICMR-NIN).
+- **Cook with what you have:** photograph your ingredients or type them, and get high-protein meals to cook. Works without AI too.
+- **Steps:** steps, distance and calories burned on the Home page.
+- **In-app updates:** the Android app shows new versions and installs them in one tap.
 - **Training:** weekly planner (gym, bodybuilding, calisthenics, home, circuit), daily checklist, routine, monthly sheet, daily photos and streaks.
 - **Protein Chef:** high-protein recipes with videos.
 - **Health Connect (Android):** steps, active calories, heart rate and workouts.
