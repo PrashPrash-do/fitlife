@@ -29,7 +29,7 @@ edit(manifest, /(<activity[\s\S]*?)(<\/activity>)/, `$1    <intent-filter>
             </intent-filter>
         $2`);
 edit(manifest, /<manifest /, '<manifest xmlns:tools="http://schemas.android.com/tools" ');
-edit(manifest, /<\/manifest>/, `${removals}\n</manifest>`);
+edit(manifest, /<\/manifest>/, `${removals}\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>`);
 
 
 // ProFit AI launcher icon: replaces the default Capacitor icons.

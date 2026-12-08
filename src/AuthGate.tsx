@@ -1,9 +1,23 @@
 import React, { useEffect, useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
 import { SUPABASE_KEY, SUPABASE_URL, push, startSync, supabase } from './cloud';
 import App from './App';
 import { listenForSignIn, signInWith } from './social';
 
 const field = 'w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-500';
+
+function PasswordField(props: { value: string; onChange: (v: string) => void; placeholder: string; label: string; autoComplete: string }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="relative">
+      <input className={field + ' pr-11'} type={show ? 'text' : 'password'} placeholder={props.placeholder} aria-label={props.label} autoComplete={props.autoComplete} minLength={8} required value={props.value} onChange={(e) => props.onChange(e.target.value)} />
+      <button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'} className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-white">
+        {show ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+      </button>
+    </div>
+  );
+}
 const Screen = ({ children }: { children: React.ReactNode }) => (
   <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
     <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4 shadow-[0_0_60px_-20px_rgba(200,255,0,0.25)]">
@@ -28,6 +42,12 @@ export default function AuthGate() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
+  const [confirmed, setConfirmed] = useState(() => {
+    const q = new URLSearchParams(location.search);
+    return q.has('code') || new URLSearchParams(location.hash.slice(1)).get('type') === 'signup';
+  });
+  const [linkError] = useState(() => new URLSearchParams(location.hash.slice(1)).get('error_description') || new URLSearchParams(location.search).get('error_description') || '');
+  useEffect(() => { if (confirmed || linkError) history.replaceState(null, '', location.pathname); }, []);
   const [busy, setBusy] = useState(false);
   const [googleOn, setGoogleOn] = useState(false);
   const [mode, setMode] = useState<'auth' | 'forgot' | 'reset'>('auth');
@@ -107,7 +127,7 @@ export default function AuthGate() {
     <Screen>
       <p className="text-sm text-slate-300">Choose a new password</p>
       <form onSubmit={recover} className="space-y-3">
-        <input className={field} type="password" placeholder="New password (8+ characters)" aria-label="New password" autoComplete="new-password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <PasswordField value={password} onChange={setPassword} placeholder="New password (8+ characters)" label="New password" autoComplete="new-password" />
         <button disabled={busy} className="w-full bg-emerald-500 disabled:opacity-60 text-slate-950 font-bold py-2.5 rounded-full text-sm">{busy ? 'Please wait…' : 'Save new password'}</button>
       </form>
       {message && <p role="alert" className="text-sm text-amber-300">{message}</p>}
@@ -139,6 +159,16 @@ export default function AuthGate() {
 
   return (
     <Screen>
+      {confirmed && (
+        <div role="status" className="rounded-xl bg-emerald-500/15 border border-emerald-500/40 p-3 text-sm text-emerald-300">
+          <p className="font-bold">Email confirmed ✓</p>
+          <p>Your account is ready. Log in below.</p>
+          {!Capacitor.isNativePlatform() && /Android/i.test(navigator.userAgent) && (
+            <a href="com.prashanth.fitlife://auth" className="inline-block mt-2 font-bold underline">Open the ProFit AI app</a>
+          )}
+        </div>
+      )}
+      {linkError && !confirmed && <p role="alert" className="text-sm text-amber-300">{linkError.replace(/\+/g, ' ')}. Try signing up again or log in.</p>}
       <p className="text-sm text-slate-300">Sign in or create your account</p>
       {googleOn && (
         <>
@@ -154,7 +184,7 @@ export default function AuthGate() {
       <form onSubmit={submit} className="space-y-3">
         {signup && <input className={field} placeholder="Full name" aria-label="Full name" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} />}
         <input className={field} type="email" placeholder="Enter Email" aria-label="Email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        <input className={field} type="password" placeholder="Password (8+ characters)" aria-label="Password" autoComplete={signup ? 'new-password' : 'current-password'} minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <PasswordField value={password} onChange={setPassword} placeholder="Password (8+ characters)" label="Password" autoComplete={signup ? 'new-password' : 'current-password'} />
         <button disabled={busy} className="w-full bg-emerald-500 disabled:opacity-60 text-slate-950 font-bold py-2.5 rounded-full text-sm">{busy ? 'Please wait…' : signup ? 'Sign up' : 'Log in'}</button>
       </form>
       {message && <p role="alert" className="text-sm text-amber-300">{message}</p>}

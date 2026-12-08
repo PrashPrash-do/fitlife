@@ -15,7 +15,7 @@ export type SyncedActivity = {
 
 // Reads today's totals. Only fields Health Connect actually has are returned,
 // so manually entered values are not overwritten with zeros.
-export async function readToday(askPermission: boolean): Promise<SyncedActivity> {
+export async function readToday(askPermission: boolean): Promise<{ activity: SyncedActivity; sources: string[] }> {
   const { available, reason } = await Health.isAvailable();
   if (!available) throw new Error(reason || 'Health Connect is not available on this phone');
 
@@ -53,5 +53,16 @@ export async function readToday(askPermission: boolean): Promise<SyncedActivity>
       out.workoutName = [...new Set(workouts.map((w) => String(w.workoutType)))].join(', ');
     }
   }
-  return out;
+  // Which apps put data into Health Connect today (shown as "connected" in the app).
+  const sources = new Set<string>();
+  for (const dataType of ['steps', 'heartRate', 'calories'] as const) {
+    if (!allowed.has(dataType)) continue;
+    try {
+      const { samples } = await Health.readSamples({ ...range, dataType, limit: 200 });
+      samples.forEach((s) => { if (s.sourceName) sources.add(s.sourceName); });
+    } catch { /* names are optional */ }
+  }
+  return { activity: out, sources: [...sources] };
 }
+
+export const openHealthConnect = () => Health.openHealthConnectSettings().catch(() => {});

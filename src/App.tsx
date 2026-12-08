@@ -32,7 +32,8 @@ import {
   LayoutGrid,
   Settings as SettingsIcon
 } from 'lucide-react';
-import { isNativeAndroid, readToday } from './health';
+import { isNativeAndroid, openHealthConnect, readToday } from './health';
+import { checkForUpdate, installUpdate, type UpdateInfo } from './update';
 import Training from './Training';
 import { callAI, deleteAccount, eraseData, logOut } from './cloud';
 import Coach from './Coach';
@@ -326,6 +327,12 @@ export default function App() {
   const [activePlaylist, setActivePlaylist] = useState('All');
   const [selectedRecipe, setSelectedRecipe] = useState(GYM_RECIPES[0]);
   const [showConnectModal, setShowConnectModal] = useState(false);
+  const [showHcHelp, setShowHcHelp] = useState(false);
+  const [hc, setHc] = useState<{ connected: boolean; last: number; sources: string[] }>(() => readLS('profit_hc', { connected: false, last: 0, sources: [] }));
+  useEffect(() => { try { localStorage.setItem('profit_hc', JSON.stringify(hc)); } catch { /* ignore */ } }, [hc]);
+  const [update, setUpdate] = useState<UpdateInfo | null>(null);
+  const [updatePct, setUpdatePct] = useState<number | null>(null);
+  const [updateHidden, setUpdateHidden] = useState(false);
 
   // Toast Notification
   const [toast, setToast] = useState(null);
@@ -439,12 +446,18 @@ export default function App() {
   const syncHealth = async (userInitiated: boolean) => {
     setIsSyncing(true);
     try {
-      const data = await readToday(userInitiated);
+      const { activity: data, sources } = await readToday(userInitiated);
       const day = todayKey();
       setActivityByDay((prev: any) => ({ ...prev, [day]: { ...EMPTY_ACTIVITY, ...(prev[day] || {}), ...data } }));
-      if (userInitiated) showToast(Object.keys(data).length ? 'Synced from Health Connect' : 'No Health Connect data for today yet');
+      setHc({ connected: true, last: Date.now(), sources });
+      if (userInitiated) {
+        const hasData = Object.keys(data).length > 0;
+        showToast(hasData ? 'Health Connect connected. Data synced ✓' : 'Health Connect connected ✓');
+        if (!hasData) setShowHcHelp(true);
+      }
     } catch (err: any) {
-      if (userInitiated) showToast(err?.message || 'Health Connect sync failed');
+      if (/permission/i.test(err?.message || '')) setHc((p) => ({ ...p, connected: false }));
+      if (userInitiated) { showToast(err?.message || 'Health Connect sync failed'); setShowHcHelp(true); }
     } finally {
       setIsSyncing(false);
     }
@@ -458,6 +471,40 @@ export default function App() {
     document.addEventListener('visibilitychange', refresh);
     return () => document.removeEventListener('visibilitychange', refresh);
   }, []);
+
+  // Android app: look for a newer version on open and when returning to the app.
+  useEffect(() => {
+    if (!isNativeAndroid()) return;
+    let last = 0;
+    const look = async () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 30 * 60 * 1000) return;
+      last = Date.now();
+      const found = await checkForUpdate(pkg.version);
+      if (found) setUpdate(found);
+    };
+    look();
+    document.addEventListener('visibilitychange', look);
+    return () => document.removeEventListener('visibilitychange', look);
+  }, []);
+
+  const startUpdate = async () => {
+    if (!update) return;
+    setUpdatePct(0);
+    await installUpdate(update, setUpdatePct);
+    setUpdatePct(null);
+  };
+
+  const SRC: Record<string, RegExp> = {
+    gfit: /fit|google/i,
+    band: /noise|boat|mi\b|xiaomi|zepp|huami|amazfit|fitbit/i,
+    samsung: /samsung|shealth/i,
+    garmin: /garmin/i
+  };
+  const deviceOn = (id: string) => (id === 'hc' ? hc.connected : hc.connected && hc.sources.some((s) => SRC[id]?.test(s)));
+  const deviceNote = (d: any) =>
+    d.id === 'hc'
+      ? hc.connected ? `Connected ✓ · last synced ${new Date(hc.last).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : d.status
+      : deviceOn(d.id) ? 'Connected ✓ · sending data' : hc.connected ? 'No data from this app yet' : d.status;
 
   const handleSyncWearables = () => (isNativeAndroid() ? syncHealth(true) : openActivityModal());
 
@@ -687,6 +734,18 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
         <div className="fixed top-4 right-4 z-50 bg-emerald-500 text-slate-950 font-semibold px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2 animate-bounce">
           <CheckCircle2 className="w-5 h-5" />
           <span className="text-sm">{toast}</span>
+        </div>
+      )}
+
+      {update && !updateHidden && (
+        <div className="bg-emerald-400 text-slate-950 px-4 py-2.5 flex items-center gap-3">
+          <div className="flex-1 text-sm">
+            <p className="font-bold">New version {update.version} is ready</p>
+            {update.notes && <p className="text-xs opacity-80">{update.notes}</p>}
+            {updatePct !== null && <p className="text-xs font-semibold">Downloading… {updatePct}%</p>}
+          </div>
+          <button disabled={updatePct !== null} onClick={startUpdate} className="bg-slate-950 text-emerald-400 font-bold text-sm px-4 py-2 rounded-full disabled:opacity-60">Update</button>
+          <button aria-label="Later" onClick={() => setUpdateHidden(true)} className="text-slate-950/70"><X className="w-5 h-5" /></button>
         </div>
       )}
 
@@ -1594,14 +1653,14 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                         <span className="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">{device.type}</span>
                       </div>
                       <p className="text-xs text-slate-400 mt-0.5">
-                        {device.status}
+                        {deviceNote(device)}
                       </p>
                     </div>
                     <button
-                      onClick={() => setShowConnectModal(true)}
-                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700"
+                      onClick={() => (device.id === 'hc' && hc.connected ? syncHealth(true) : setShowConnectModal(true))}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold ${deviceOn(device.id) ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}
                     >
-                      Connect
+                      {deviceOn(device.id) ? 'Connected ✓' : 'Connect'}
                     </button>
                   </div>
                 ))}
@@ -1716,6 +1775,28 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                 Save Targets
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {showHcHelp && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-3">
+            <h3 className="text-lg font-bold text-white">{hc.connected ? 'Connected, but no steps yet' : 'Health Connect is not connected'}</h3>
+            <p className="text-sm text-slate-300">
+              {hc.connected
+                ? 'ProFit AI can read Health Connect, but no fitness app has put today\'s data there yet. Health Connect only holds what other apps write into it.'
+                : 'Allow ProFit AI to read steps, calories, heart rate and workouts when Android asks.'}
+            </p>
+            <ol className="text-sm text-slate-300 list-decimal pl-5 space-y-1">
+              <li>Open your fitness app (Mi Fitness, Samsung Health, Fitbit, Google Fit, Garmin).</li>
+              <li>In its settings, turn on sharing or sync with Health Connect.</li>
+              <li>Open Health Connect, then Data and access, and check that app can write Steps.</li>
+              <li>Come back and tap Sync Now.</li>
+            </ol>
+            <p className="text-xs text-slate-400">Google Fit is being phased out by Google, so a newer app may work better.</p>
+            <button onClick={() => openHealthConnect()} className="w-full bg-emerald-500 text-slate-950 font-bold py-2.5 rounded-xl text-sm">Open Health Connect</button>
+            <button onClick={() => setShowHcHelp(false)} className="w-full bg-slate-800 text-slate-200 font-semibold py-2 rounded-xl text-xs">Close</button>
           </div>
         </div>
       )}
