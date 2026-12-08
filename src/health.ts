@@ -15,7 +15,8 @@ export type SyncedActivity = {
 
 // Reads today's totals. Only fields Health Connect actually has are returned,
 // so manually entered values are not overwritten with zeros.
-export async function readToday(askPermission: boolean): Promise<{ activity: SyncedActivity; sources: string[] }> {
+export type DayTotal = { date: string; steps: number };
+export async function readToday(askPermission: boolean): Promise<{ activity: SyncedActivity; sources: string[]; week: DayTotal[]; granted: string[] }> {
   const { available, reason } = await Health.isAvailable();
   if (!available) throw new Error(reason || 'Health Connect is not available on this phone');
 
@@ -39,7 +40,15 @@ export async function readToday(askPermission: boolean): Promise<{ activity: Syn
     return Math.round(aggregation === 'average' ? sum / samples.length : sum);
   };
 
-  const steps = await total('steps', 'sum');
+  let steps = await total('steps', 'sum');
+  if (!steps && allowed.has('steps')) {
+    // Fallback: add up the raw step records if the daily total came back empty.
+    try {
+      const { samples } = await Health.readSamples({ ...range, dataType: 'steps', limit: 5000 });
+      const sum = Math.round(samples.reduce((a, s) => a + s.value, 0));
+      if (sum > 0) steps = sum;
+    } catch { /* ignore */ }
+  }
   const calories = await total('calories', 'sum');
   const heart = await total('heartRate', 'average');
   if (steps !== undefined) out.steps = steps;
@@ -62,7 +71,16 @@ export async function readToday(askPermission: boolean): Promise<{ activity: Syn
       samples.forEach((s) => { if (s.sourceName) sources.add(s.sourceName); });
     } catch { /* names are optional */ }
   }
-  return { activity: out, sources: [...sources] };
+  // Last 7 days of steps, so the app can show what Health Connect really holds.
+  const week: DayTotal[] = [];
+  if (allowed.has('steps')) {
+    try {
+      const from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - 6);
+      const { samples } = await Health.queryAggregated({ startDate: from.toISOString(), endDate: new Date().toISOString(), dataType: 'steps', aggregation: 'sum', bucket: 'day' });
+      samples.forEach((s) => week.push({ date: s.startDate.slice(0, 10), steps: Math.round(s.value) }));
+    } catch { /* ignore */ }
+  }
+  return { activity: out, sources: [...sources], week, granted: [...allowed] };
 }
 
 export const openHealthConnect = () => Health.openHealthConnectSettings().catch(() => {});

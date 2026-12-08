@@ -328,7 +328,7 @@ export default function App() {
   const [selectedRecipe, setSelectedRecipe] = useState(GYM_RECIPES[0]);
   const [showConnectModal, setShowConnectModal] = useState(false);
   const [showHcHelp, setShowHcHelp] = useState(false);
-  const [hc, setHc] = useState<{ connected: boolean; last: number; sources: string[] }>(() => readLS('profit_hc', { connected: false, last: 0, sources: [] }));
+  const [hc, setHc] = useState<{ connected: boolean; last: number; sources: string[]; week?: { date: string; steps: number }[]; granted?: string[] }>(() => readLS('profit_hc', { connected: false, last: 0, sources: [] }));
   useEffect(() => { try { localStorage.setItem('profit_hc', JSON.stringify(hc)); } catch { /* ignore */ } }, [hc]);
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const [updatePct, setUpdatePct] = useState<number | null>(null);
@@ -446,10 +446,10 @@ export default function App() {
   const syncHealth = async (userInitiated: boolean) => {
     setIsSyncing(true);
     try {
-      const { activity: data, sources } = await readToday(userInitiated);
+      const { activity: data, sources, week, granted } = await readToday(userInitiated);
       const day = todayKey();
       setActivityByDay((prev: any) => ({ ...prev, [day]: { ...EMPTY_ACTIVITY, ...(prev[day] || {}), ...data } }));
-      setHc({ connected: true, last: Date.now(), sources });
+      setHc({ connected: true, last: Date.now(), sources, week, granted });
       if (userInitiated) {
         const hasData = Object.keys(data).length > 0;
         showToast(hasData ? 'Health Connect connected. Data synced ✓' : 'Health Connect connected ✓');
@@ -811,6 +811,44 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
         {/* ================= TAB 1: DASHBOARD ================= */}
         {activeTab === 'dashboard' && (
           <div className="space-y-6">
+            {/* Steps & burn from steps */}
+            {(() => {
+              const steps = activity.steps || 0;
+              const km = steps * 0.000762;
+              const est = Math.round(0.57 * Number(profile.currentWeight || 70) * km);
+              const burn = activity.activeCalories > 0 ? activity.activeCalories : est;
+              const pct = Math.min(100, Math.round((steps / (profile.stepGoal || 10000)) * 100));
+              return (
+                <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-lg">
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-base font-bold text-white flex items-center gap-2"><Footprints className="w-5 h-5 text-emerald-400" />Today's Steps</h3>
+                    <button onClick={handleSyncWearables} disabled={isSyncing} className="flex items-center gap-1.5 bg-slate-800 text-white text-xs font-semibold px-3 py-1.5 rounded-full border border-slate-700">
+                      <RefreshCw className={`w-3.5 h-3.5 text-emerald-400 ${isSyncing ? 'animate-spin' : ''}`} />
+                      {isNativeAndroid() ? 'Sync' : 'Enter steps'}
+                    </button>
+                  </div>
+                  <div className="flex items-end justify-between gap-3">
+                    <div>
+                      <p className="text-4xl font-extrabold text-white leading-none">{steps.toLocaleString()}</p>
+                      <p className="text-xs text-slate-400 mt-1">{pct}% of {(profile.stepGoal || 10000).toLocaleString()} goal</p>
+                    </div>
+                    <div className="text-right text-sm">
+                      <p className="text-orange-400 font-bold flex items-center justify-end gap-1"><Flame className="w-4 h-4" />{burn} kcal burned</p>
+                      <p className="text-slate-400 text-xs">{km.toFixed(2)} km{activity.activeCalories > 0 ? '' : ' · estimated from steps'}</p>
+                    </div>
+                  </div>
+                  <div className="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden mt-3">
+                    <div className="h-full bg-emerald-400 rounded-full transition-all duration-500" style={{ width: `${pct}%` }} />
+                  </div>
+                  {isNativeAndroid() && (
+                    <p className="text-[11px] text-slate-400 mt-2">
+                      {hc.connected ? `Synced ${new Date(hc.last).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.` : 'Not connected yet.'}
+                      {steps === 0 && <button onClick={() => setShowHcHelp(true)} className="ml-1 text-emerald-400 underline">Steps not showing?</button>}
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
             {/* Top Grid: Calorie/Protein Ring + Weight Goal Tracker */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Daily Calorie & Macro Card */}
@@ -1788,6 +1826,14 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                 ? 'ProFit AI can read Health Connect, but no fitness app has put today\'s data there yet. Health Connect only holds what other apps write into it.'
                 : 'Allow ProFit AI to read steps, calories, heart rate and workouts when Android asks.'}
             </p>
+            {hc.connected && (
+              <div className="rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs text-slate-300 space-y-1">
+                <p className="font-bold text-white">What Health Connect has right now</p>
+                <p>Allowed: {(hc.granted || []).join(', ') || 'nothing'}</p>
+                <p>Apps sending data: {hc.sources.length ? hc.sources.join(', ') : 'none'}</p>
+                <p>Steps, last 7 days: {(hc.week || []).length ? hc.week!.map((d) => `${d.date.slice(5)}: ${d.steps}`).join(' · ') : 'no records'}</p>
+              </div>
+            )}
             <ol className="text-sm text-slate-300 list-decimal pl-5 space-y-1">
               <li>Open your fitness app (Mi Fitness, Samsung Health, Fitbit, Google Fit, Garmin).</li>
               <li>In its settings, turn on sharing or sync with Health Connect.</li>
