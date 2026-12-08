@@ -757,7 +757,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
       )}
 
       {update && !updateHidden && (
-        <div className="bg-emerald-400 text-slate-950 px-4 py-2.5 flex items-center gap-3">
+        <div className="fixed bottom-20 md:bottom-4 inset-x-3 z-40 rounded-2xl shadow-2xl shadow-black/60 bg-emerald-400 text-slate-950 px-4 py-3 flex items-center gap-3">
           <div className="flex-1 text-sm">
             <p className="font-bold">New version {update.version} is ready</p>
             {update.notes && <p className="text-xs opacity-80">{update.notes}</p>}
@@ -1863,8 +1863,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
               </div>
             )}
             <ol className="text-sm text-slate-300 list-decimal pl-5 space-y-1">
-              <li>Open your fitness app (Mi Fitness, Samsung Health, Fitbit, Google Fit, Garmin).</li>
-              <li>In its settings, turn on sharing or sync with Health Connect.</li>
+              <li>Google Fit: open Fit, tap Profile, then Settings, then turn on "Sync Fit with Health Connect". For other apps (Mi Fitness, Samsung Health, Fitbit, Garmin), turn on Health Connect sharing in their settings.</li>
               <li>Open Health Connect, then Data and access, and check that app can write Steps.</li>
               <li>Come back and tap Sync Now.</li>
             </ol>
