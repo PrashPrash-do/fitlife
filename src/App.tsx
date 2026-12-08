@@ -1733,7 +1733,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
             </div>
           </div>
         )}
-        {activeTab === 'macros' && <Macros profile={profile} setProfile={setProfile} totals={totals} notify={showToast} />}
+        {activeTab === 'macros' && <Macros profile={profile} setProfile={setProfile} totals={totals} notify={showToast} withConsent={withAiConsent} />}
         {activeTab === 'training' && <Training notify={showToast} />}
         {activeTab === 'coach' && (
           <Coach

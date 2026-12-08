@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Flame, Info } from 'lucide-react';
+import Reports from './Reports';
 import { ACTIVITY, DEFAULT_MACRO_PREFS, buildMacroPlan, type MacroPrefs } from './macros';
 
 const read = (k: string, f: any) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? f; } catch { return f; } };
@@ -29,12 +30,13 @@ function Bar({ label, value, target, min, unit, color }: { label: string; value:
   );
 }
 
-export default function Macros({ profile, setProfile, totals, notify }: { profile: any; setProfile: (p: any) => void; totals: Totals; notify: (m: string) => void }) {
+export default function Macros({ profile, setProfile, totals, notify, withConsent }: { profile: any; setProfile: (p: any) => void; totals: Totals; notify: (m: string) => void; withConsent: (run: () => void) => void }) {
   const [prefs, setPrefs] = useState<MacroPrefs>(() => ({ ...DEFAULT_MACRO_PREFS, ...read('profit_macro_prefs', {}) }));
   useEffect(() => { try { localStorage.setItem('profit_macro_prefs', JSON.stringify(prefs)); } catch { /* ignore */ } }, [prefs]);
   const set = (patch: Partial<MacroPrefs>) => setPrefs((p) => ({ ...p, ...patch }));
   const num = (v: string, lo: number, hi: number, fb: number) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.min(hi, Math.max(lo, n)) : fb; };
 
+  const [view, setView] = useState<'macros' | 'reports'>('macros');
   const plan = buildMacroPlan(prefs, Number(profile.currentWeight) || 70);
   const applied = profile.calorieTarget === plan.calories && profile.proteinTarget === plan.protein && profile.carbsTarget === plan.carbs && profile.fatsTarget === plan.fats;
   const apply = () => {
@@ -42,8 +44,18 @@ export default function Macros({ profile, setProfile, totals, notify }: { profil
     notify('Daily targets updated');
   };
 
+  const tabs = (
+    <div className="flex gap-2">
+      {([['macros', 'Macros'], ['reports', 'Health reports']] as const).map(([id, label]) => (
+        <button key={id} onClick={() => setView(id)} className={`flex-1 py-2 rounded-full text-sm font-bold border ${view === id ? 'bg-emerald-500 text-slate-950 border-emerald-500' : 'bg-slate-900 text-slate-300 border-slate-700'}`}>{label}</button>
+      ))}
+    </div>
+  );
+  if (view === 'reports') return <div className="space-y-6">{tabs}<Reports diet={prefs.diet} withConsent={withConsent} /></div>;
+
   return (
     <div className="space-y-6">
+      {tabs}
       <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-4">
         <h2 className="text-lg font-bold text-white flex items-center gap-2"><Flame className="w-5 h-5 text-emerald-400" />Today's macros</h2>
         <Bar label="Calories" value={totals.calories} target={profile.calorieTarget} unit="kcal" color="#C8FF00" />

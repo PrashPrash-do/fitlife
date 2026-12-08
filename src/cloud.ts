@@ -46,7 +46,7 @@ const serial = <T>(job: () => Promise<T>) => { const next = queue.then(job, job)
 
 export async function wipeDevice() {
   uid = '';
-  [...DATA_KEYS, OWNER, SYNCED, PENDING, 'profit_ai_key', 'profit_ai_model'].forEach((k) => localStorage.removeItem(k));
+  [...DATA_KEYS, OWNER, SYNCED, PENDING, 'profit_ai_key', 'profit_ai_model', 'profit_reports', 'profit_report_consent'].forEach((k) => localStorage.removeItem(k));
   await clearPhotos().catch(() => {});
 }
 

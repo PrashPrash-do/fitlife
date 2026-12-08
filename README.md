@@ -23,6 +23,7 @@ A free fitness and nutrition tracker for gym-goers: scan meals with AI, hit your
 - **AI Coach:** chat about food, workouts and habits. It knows your targets and today's totals.
 - **Macros:** daily calorie, protein, carb and fat targets worked out from your body and goal, with daily minimums and a macro cheat sheet (ISSN, National Academies, ICMR-NIN).
 - **Cook with what you have:** photograph your ingredients or type them, and get high-protein meals to cook. Works without AI too.
+- **Health reports:** upload a blood test or lab report (photo or PDF). The AI lists each result, flags what is low or high and suggests foods and habits. Separate consent, nothing stored on the server.
 - **Steps:** steps, distance and calories burned on the Home page.
 - **In-app updates:** the Android app shows new versions and installs them in one tap.
 - **Training:** weekly planner (gym, bodybuilding, calisthenics, home, circuit), daily checklist, routine, monthly sheet, daily photos and streaks.
