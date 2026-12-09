@@ -45,4 +45,4 @@ import { mkdirSync } from 'node:fs';
 const javaDir = 'android/app/src/main/java/com/prashanth/fitlife';
 mkdirSync(javaDir, { recursive: true });
 for (const f of readdirSync('scripts/android-native')) cpSync(`scripts/android-native/${f}`, `${javaDir}/${f}`);
-edit('android/app/build.gradle', /^dependencies \{/m, 'dependencies {\n    implementation "androidx.work:work-runtime:2.9.1"');
+edit('android/app/build.gradle', /^dependencies \{/m, 'dependencies {\n    implementation "androidx.work:work-runtime:2.9.1"\n    implementation "com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava"');
