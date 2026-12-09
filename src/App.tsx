@@ -33,6 +33,9 @@ import {
   Settings as SettingsIcon
 } from 'lucide-react';
 import { isNativeAndroid, openHealthConnect, readToday } from './health';
+import { Health } from '@capgo/capacitor-health';
+import { Browser } from '@capacitor/browser';
+import { phoneSteps, type PhoneSteps } from './steps';
 import { checkForUpdate, installUpdate, type UpdateInfo } from './update';
 import Training from './Training';
 import { callAI, deleteAccount, eraseData, logOut } from './cloud';
@@ -330,6 +333,11 @@ export default function App() {
   const [selectedRecipe, setSelectedRecipe] = useState(GYM_RECIPES[0]);
   const [showConnectModal, setShowConnectModal] = useState(false);
   const [showHcHelp, setShowHcHelp] = useState(false);
+  const [hcMissing, setHcMissing] = useState(false);
+  const [phoneOn, setPhoneOn] = useState<boolean>(() => readLS('profit_phone', { on: false, last: 0 }).on);
+  const [phoneLast, setPhoneLast] = useState<number>(() => readLS('profit_phone', { on: false, last: 0 }).last);
+  useEffect(() => { try { localStorage.setItem('profit_phone', JSON.stringify({ on: phoneOn, last: phoneLast })); } catch { /* ignore */ } }, [phoneOn, phoneLast]);
+  const androidNew = /Android (1[4-9]|[2-9]\d)/.test(typeof navigator !== 'undefined' ? navigator.userAgent : '');
   const [hc, setHc] = useState<{ connected: boolean; last: number; sources: string[]; week?: { date: string; steps: number }[]; granted?: string[] }>(() => readLS('profit_hc', { connected: false, last: 0, sources: [] }));
   useEffect(() => { try { localStorage.setItem('profit_hc', JSON.stringify(hc)); } catch { /* ignore */ } }, [hc]);
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
@@ -447,22 +455,39 @@ export default function App() {
 
   const syncHealth = async (userInitiated: boolean) => {
     setIsSyncing(true);
+    let hcSteps = 0;
+    let hcOk = false;
+    let hcErr = '';
     try {
       const { activity: data, sources, week, granted } = await readToday(userInitiated);
       const day = todayKey();
+      hcSteps = data.steps || 0;
+      hcOk = true;
       setActivityByDay((prev: any) => ({ ...prev, [day]: { ...EMPTY_ACTIVITY, ...(prev[day] || {}), ...data } }));
       setHc({ connected: true, last: Date.now(), sources, week, granted });
-      if (userInitiated) {
-        const hasData = Object.keys(data).length > 0;
-        showToast(hasData ? 'Health Connect connected. Data synced ✓' : 'Health Connect connected ✓');
-        if (!hasData) setShowHcHelp(true);
-      }
     } catch (err: any) {
-      if (/permission/i.test(err?.message || '')) setHc((p) => ({ ...p, connected: false }));
-      if (userInitiated) { showToast(err?.message || 'Health Connect sync failed'); setShowHcHelp(true); }
-    } finally {
-      setIsSyncing(false);
+      hcErr = err?.message || 'Health Connect sync failed';
+      if (/permission/i.test(hcErr)) setHc((p) => ({ ...p, connected: false }));
+      try { const a = await Health.isAvailable(); setHcMissing(!a.available); } catch { /* ignore */ }
     }
+    // Fallback: the phone's own step sensor (no other app needed).
+    let phone: PhoneSteps = { steps: 0, state: 'unavailable' };
+    if (hcSteps === 0 && (userInitiated || phoneOn)) {
+      phone = await phoneSteps(userInitiated);
+      if (phone.state === 'ok') {
+        const day = todayKey();
+        setPhoneOn(true);
+        setPhoneLast(Date.now());
+        if (phone.steps > 0) setActivityByDay((prev: any) => ({ ...prev, [day]: { ...EMPTY_ACTIVITY, ...(prev[day] || {}), steps: phone.steps } }));
+      }
+    }
+    if (userInitiated) {
+      if (hcSteps > 0) showToast('Steps synced from Health Connect ✓');
+      else if (phone.state === 'ok') showToast(phone.steps > 0 ? 'Counting steps with this phone ✓' : 'Phone step counter is on. Walk a bit and check again.');
+      else if (hcOk) { showToast('Health Connect connected ✓'); setShowHcHelp(true); }
+      else { showToast(hcErr); setShowHcHelp(true); }
+    }
+    setIsSyncing(false);
   };
 
   // Android app: refresh silently on open and whenever the app returns to the foreground.
@@ -862,7 +887,10 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                   </div>
                   {isNativeAndroid() && (
                     <p className="text-[11px] text-slate-400 mt-2">
-                      {hc.connected ? `Synced ${new Date(hc.last).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.` : 'Not connected yet.'}
+                      {hc.connected || phoneOn
+                        ? `${hc.connected && phoneOn ? 'Health Connect + phone step counter' : hc.connected ? 'Health Connect' : 'Phone step counter'} · synced ${new Date(Math.max(hc.last, phoneLast)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`
+                        : 'Not connected yet.'}
+                      {!phoneOn && <button onClick={() => syncHealth(true)} className="ml-1 text-emerald-400 underline">Count steps with this phone</button>}
                       {steps === 0 && <button onClick={() => setShowHcHelp(true)} className="ml-1 text-emerald-400 underline">Steps not showing?</button>}
                       <button onClick={() => setActiveTab('devices')} className="ml-2 text-emerald-400 underline">Devices</button>
                     </p>
@@ -1868,6 +1896,14 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
               <li>Come back and tap Sync Now.</li>
             </ol>
             <p className="text-xs text-slate-400">Google Fit is being phased out by Google, so a newer app may work better.</p>
+            {(hcMissing || !hc.connected) && (
+              <div className="rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs text-slate-300 space-y-2">
+                <p>{androidNew ? 'Health Connect is built into Android 14 and newer. Open Settings, search "Health Connect" and turn it on.' : 'Health Connect is a free app from Google. Install it once, then fitness apps can share steps with ProFit AI.'}</p>
+                {!androidNew && <button onClick={() => { Browser.open({ url: 'https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata' }); }} className="w-full bg-slate-800 text-white font-semibold py-2 rounded-lg">Get Health Connect</button>}
+                <p className="text-emerald-300">No other app needed: ProFit AI can also count steps with this phone's own sensor.</p>
+                <button onClick={() => { setShowHcHelp(false); syncHealth(true); }} className="w-full bg-emerald-500 text-slate-950 font-bold py-2 rounded-lg">Count steps with this phone</button>
+              </div>
+            )}
             <button onClick={() => openHealthConnect()} className="w-full bg-emerald-500 text-slate-950 font-bold py-2.5 rounded-xl text-sm">Open Health Connect</button>
             <button onClick={() => setShowHcHelp(false)} className="w-full bg-slate-800 text-slate-200 font-semibold py-2 rounded-xl text-xs">Close</button>
           </div>
