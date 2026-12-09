@@ -3,6 +3,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 // ProFit AI server function: keeps the Gemini key secret and limits each user per day.
 const MODEL = "gemini-2.5-flash-lite"; // cheapest Gemini model with image input and a free tier
 const DAILY_LIMIT = 20;
+const GLOBAL_DAILY_LIMIT = 900; // stays under Gemini's free daily quota
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
@@ -177,6 +178,19 @@ Prefer high protein (the user still needs about ${left} g protein today). Give h
   } else {
     return reply(400, { error: "bad_request" });
   }
+
+  // Overall daily cap for the whole app, so fake accounts cannot drain the free AI quota.
+  const globalRes = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/bump_ai_global`, {
+    method: "POST",
+    headers: {
+      apikey: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+      Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ p_limit: GLOBAL_DAILY_LIMIT }),
+  });
+  if (!globalRes.ok) return reply(500, { error: "limit_check_failed" });
+  if ((await globalRes.json()) === null) return reply(429, { error: "ai_busy" });
 
   // Count this request against the user's daily limit.
   const limitRes = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/bump_ai_usage`, {
