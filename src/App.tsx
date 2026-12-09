@@ -38,10 +38,11 @@ import { Browser } from '@capacitor/browser';
 import { phoneSteps, type PhoneSteps } from './steps';
 import { checkForUpdate, installUpdate, type UpdateInfo } from './update';
 import Training from './Training';
-import { callAI, deleteAccount, eraseData, logOut } from './cloud';
+import { callAI, deleteAccount, eraseData, logOut, supabase } from './cloud';
 import Coach from './Coach';
 import Macros from './Macros';
 import MealPlan from './MealPlan';
+import { analyticsAvailable, analyticsChoice, setAnalytics, track } from './analytics';
 import Pantry from './Pantry';
 import { shrink } from './training';
 import pkg from '../package.json';
@@ -303,6 +304,21 @@ export default function App() {
   const [aiKey, setAiKey] = useState(() => localStorage.getItem('profit_ai_key') || '');
   const [aiModel, setAiModel] = useState(() => localStorage.getItem('profit_ai_model') || 'gemini-3-flash-preview');
   const [showSettings, setShowSettings] = useState(false);
+  const [shareUsage, setShareUsage] = useState<'on' | 'off' | null>(() => analyticsChoice());
+  const [askUsage, setAskUsage] = useState(() => analyticsAvailable() && analyticsChoice() === null);
+  const [feedback, setFeedback] = useState('');
+  const [sendingFeedback, setSendingFeedback] = useState(false);
+  const chooseUsage = (on: boolean) => { setAnalytics(on); setShareUsage(on ? 'on' : 'off'); setAskUsage(false); };
+  const sendFeedback = async () => {
+    const message = feedback.trim();
+    if (message.length < 3) return showToast('Write a few words first.');
+    setSendingFeedback(true);
+    const { error } = await supabase.from('feedback').insert({ message: message.slice(0, 1000), app_version: pkg.version });
+    setSendingFeedback(false);
+    if (error) return showToast(/too many/i.test(error.message) ? 'You sent a lot today. Try again tomorrow.' : 'Could not send. Check your internet connection.');
+    setFeedback('');
+    showToast('Thanks! Your feedback was sent.');
+  };
 
   // Install APK / PWA Guide Modal
   const [aiConsentOpen, setAiConsentOpen] = useState(false);
@@ -514,6 +530,8 @@ export default function App() {
     document.addEventListener('visibilitychange', look);
     return () => document.removeEventListener('visibilitychange', look);
   }, []);
+
+  useEffect(() => { track('tab_view', { tab: String(activeTab) }); }, [activeTab]);
 
   const startUpdate = async () => {
     if (!update) return;
@@ -2009,6 +2027,17 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
       )}
 
       {/* AI settings modal */}
+      {askUsage && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-3">
+            <h3 className="text-lg font-bold text-white">Help improve ProFit AI?</h3>
+            <p className="text-sm text-slate-300">We can count which features are used, such as the scanner or the Train tab, to decide what to improve. We never send your food, weight, photos, health reports or messages. You can change this any time in Settings.</p>
+            <button onClick={() => chooseUsage(true)} className="w-full bg-emerald-500 text-slate-950 font-bold py-2.5 rounded-xl text-sm">Yes, share counts</button>
+            <button onClick={() => chooseUsage(false)} className="w-full bg-slate-800 text-slate-200 font-semibold py-2 rounded-xl text-xs">No thanks</button>
+          </div>
+        </div>
+      )}
+
       {showSettings && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
@@ -2058,6 +2087,17 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
               >
                 Save
               </button>
+              <div className="border-t border-slate-800 pt-3 space-y-2">
+                <label className="block text-xs text-slate-400">Send feedback or report a problem</label>
+                <textarea value={feedback} onChange={(e) => setFeedback(e.target.value.slice(0, 1000))} rows={3} placeholder="What would make ProFit AI better?" className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-emerald-500" />
+                <button disabled={sendingFeedback} onClick={sendFeedback} className="w-full bg-slate-800 hover:bg-slate-700 text-white font-semibold py-2 rounded-xl text-xs disabled:opacity-50">{sendingFeedback ? 'Sending…' : 'Send feedback'}</button>
+              </div>
+              {analyticsAvailable() && (
+                <label className="flex items-start gap-2 text-xs text-slate-300 cursor-pointer">
+                  <input type="checkbox" checked={shareUsage === 'on'} onChange={(e) => chooseUsage(e.target.checked)} className="mt-0.5 accent-emerald-500" />
+                  <span>Share anonymous usage counts to help improve ProFit AI. Only which features are used, never your food, weight, photos, reports or messages.</span>
+                </label>
+              )}
               <button onClick={() => logOut()} className="w-full bg-slate-800 hover:bg-slate-700 text-white font-semibold py-2 rounded-xl text-xs">
                 Log out
               </button>

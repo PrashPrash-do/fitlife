@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Camera, Check, ChevronLeft, ChevronRight, Copy, Flame, Plus, Repeat, Sparkles, Trash2 } from 'lucide-react';
 import PlanImport from './PlanImport';
+import { track } from './analytics';
 import { copyText, lastWeight, missingGroups, swapFor, toWeekPlan, type PlanResult } from './plan';
 import { Day, DEFAULT_ROUTINE, GOALS, Item, LEVELS, PlanDay, Prefs, STYLES, buildPlan, dateKey, deletePhoto, isActive, loadPhoto, savePhoto, shrink, streaks } from './training';
 
@@ -229,7 +230,7 @@ export default function Training({ notify, diet, withConsent }: { notify: (m: st
               onKg={(v: number | undefined) => setItems(items.map((x) => (x.id === it.id ? { ...x, kg: v } : x)))}
               onSwap={swapFor(it.name) ? () => swap(it) : undefined}
               hint={(() => { const w = lastWeight(days, it.name, date); return w && !it.done ? `Last: ${w} kg. Add a rep, or try ${Math.round((w + 2.5) * 2) / 2} kg.` : ''; })()}
-              onToggle={() => setItems(items.map((x) => (x.id === it.id ? { ...x, done: !x.done } : x)))}
+              onToggle={() => { if (!it.done) track('exercise_done'); setItems(items.map((x) => (x.id === it.id ? { ...x, done: !x.done } : x))); }}
               onDelete={() => setItems(items.filter((x) => x.id !== it.id))} />
           ))}
           <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (!exName.trim()) return; setItems([...items, { id: `c${Date.now()}`, name: exName.trim(), detail: exDetail.trim(), done: false }]); setExName(''); setExDetail(''); }}>

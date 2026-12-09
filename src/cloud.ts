@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { clearPhotos, listPhotos, readPhoto } from './photos';
+import { track } from './analytics';
 
 // The publishable key is meant to ship in apps; Row Level Security protects the data.
 export const SUPABASE_URL = 'https://ilrhkmwjzmknajngwyqk.supabase.co';
@@ -18,6 +19,7 @@ const AI_ERRORS: Record<string, string> = {
 export async function callAI(body: object): Promise<any> {
   const token = (await supabase.auth.getSession()).data.session?.access_token;
   if (!token) throw new Error('Please log in again.');
+  track('ai_used', { kind: String((body as any).kind || '') });
   let res: Response;
   try {
     res = await fetch(`${SUPABASE_URL}/functions/v1/ai`, {
@@ -33,7 +35,7 @@ export async function callAI(body: object): Promise<any> {
   throw new Error(AI_ERRORS[json.error] || 'The AI could not answer. Try again.');
 }
 
-export const DATA_KEYS = ['profit_profile', 'profit_food_log', 'profit_weight_log', 'profit_activity', 'profit_train_prefs', 'profit_train_plan', 'profit_train_days', 'profit_train_routine', 'profit_coach_chat', 'profit_macro_prefs', 'profit_pantry', 'profit_meal_plan', 'profit_meal_picks', 'profit_plan_rule', 'profit_plan_src'];
+export const DATA_KEYS = ['profit_profile', 'profit_food_log', 'profit_weight_log', 'profit_activity', 'profit_train_prefs', 'profit_train_plan', 'profit_train_days', 'profit_train_routine', 'profit_coach_chat', 'profit_macro_prefs', 'profit_pantry', 'profit_meal_plan', 'profit_meal_picks', 'profit_meal_ate', 'profit_plan_rule', 'profit_plan_src'];
 const OWNER = 'profit_owner';
 const SYNCED = 'profit_synced'; // last values known to be in the cloud
 const PENDING = 'profit_photo_pending'; // date -> 'put' | 'del'
