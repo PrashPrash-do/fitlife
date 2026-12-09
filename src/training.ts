@@ -1,6 +1,6 @@
 import { downloadPhoto, queuePhoto } from './cloud';
 import { readPhoto, removePhoto, writePhoto } from './photos';
-export type Item = { id: string; name: string; detail: string; done: boolean };
+export type Item = { id: string; name: string; detail: string; done: boolean; kg?: number };
 export type Day = { title?: string; items?: Item[]; routine?: Record<string, boolean>; photo?: boolean };
 export type PlanDay = { title: string; items: [string, string][] };
 export type Prefs = { style: string; level: string; days: number; goal: string };

@@ -33,7 +33,7 @@ export async function callAI(body: object): Promise<any> {
   throw new Error(AI_ERRORS[json.error] || 'The AI could not answer. Try again.');
 }
 
-export const DATA_KEYS = ['profit_profile', 'profit_food_log', 'profit_weight_log', 'profit_activity', 'profit_train_prefs', 'profit_train_plan', 'profit_train_days', 'profit_train_routine', 'profit_coach_chat', 'profit_macro_prefs', 'profit_pantry'];
+export const DATA_KEYS = ['profit_profile', 'profit_food_log', 'profit_weight_log', 'profit_activity', 'profit_train_prefs', 'profit_train_plan', 'profit_train_days', 'profit_train_routine', 'profit_coach_chat', 'profit_macro_prefs', 'profit_pantry', 'profit_meal_plan', 'profit_meal_picks', 'profit_plan_rule', 'profit_plan_src'];
 const OWNER = 'profit_owner';
 const SYNCED = 'profit_synced'; // last values known to be in the cloud
 const PENDING = 'profit_photo_pending'; // date -> 'put' | 'del'
@@ -46,7 +46,7 @@ const serial = <T>(job: () => Promise<T>) => { const next = queue.then(job, job)
 
 export async function wipeDevice() {
   uid = '';
-  [...DATA_KEYS, OWNER, SYNCED, PENDING, 'profit_ai_key', 'profit_ai_model', 'profit_reports', 'profit_report_consent'].forEach((k) => localStorage.removeItem(k));
+  [...DATA_KEYS, OWNER, SYNCED, PENDING, 'profit_ai_key', 'profit_ai_model', 'profit_meal_remind', 'profit_reports', 'profit_report_consent'].forEach((k) => localStorage.removeItem(k));
   await clearPhotos().catch(() => {});
 }
 

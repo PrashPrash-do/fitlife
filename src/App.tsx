@@ -41,6 +41,7 @@ import Training from './Training';
 import { callAI, deleteAccount, eraseData, logOut } from './cloud';
 import Coach from './Coach';
 import Macros from './Macros';
+import MealPlan from './MealPlan';
 import Pantry from './Pantry';
 import { shrink } from './training';
 import pkg from '../package.json';
@@ -1534,6 +1535,13 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
         {/* ================= TAB 3: GYM-ONLY HIGH-PROTEIN KITCHEN & PLAYLISTS ================= */}
         {activeTab === 'kitchen' && (
           <div className="space-y-6">
+            <MealPlan
+              diet={readLS('profit_macro_prefs', {}).diet || 'nonveg'}
+              proteinTarget={profile.proteinTarget}
+              withConsent={withAiConsent}
+              onLog={logPantryMeal}
+              notify={showToast}
+            />
             <Pantry
               diet={readLS('profit_macro_prefs', {}).diet || 'nonveg'}
               proteinLeft={Math.max(0, profile.proteinTarget - totals.protein)}
@@ -1765,7 +1773,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
           </div>
         )}
         {activeTab === 'macros' && <Macros profile={profile} setProfile={setProfile} totals={totals} notify={showToast} withConsent={withAiConsent} />}
-        {activeTab === 'training' && <Training notify={showToast} />}
+        {activeTab === 'training' && <Training notify={showToast} diet={readLS('profit_macro_prefs', {}).diet || 'nonveg'} withConsent={withAiConsent} />}
         {activeTab === 'coach' && (
           <Coach
             withConsent={withAiConsent}

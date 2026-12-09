@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Camera, Check, ChevronLeft, ChevronRight, Flame, Plus, Trash2 } from 'lucide-react';
+import { Camera, Check, ChevronLeft, ChevronRight, Copy, Flame, Plus, Repeat, Sparkles, Trash2 } from 'lucide-react';
+import PlanImport from './PlanImport';
+import { copyText, lastWeight, missingGroups, swapFor, toWeekPlan, type PlanResult } from './plan';
 import { Day, DEFAULT_ROUTINE, GOALS, Item, LEVELS, PlanDay, Prefs, STYLES, buildPlan, dateKey, deletePhoto, isActive, loadPhoto, savePhoto, shrink, streaks } from './training';
 
 const read = (k: string, f: any) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? f; } catch { return f; } };
@@ -7,20 +9,29 @@ const card = 'bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5';
 const field = 'bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-emerald-500';
 const green = 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-sm px-4 py-2';
 
-const Row = ({ done, label, detail, onToggle, onDelete, disabled }: any) => (
-  <div className="flex items-center gap-3 bg-slate-950 border border-slate-800 rounded-xl p-3">
-    <label className="flex items-center gap-3 flex-1 cursor-pointer">
-      <input type="checkbox" checked={done} disabled={disabled} onChange={onToggle} className="w-5 h-5 accent-emerald-500" />
-      <span>
-        <span className={`block text-sm font-semibold ${done ? 'line-through text-slate-500' : 'text-white'}`}>{label}</span>
-        {detail && <span className="block text-xs text-slate-400">{detail}</span>}
-      </span>
-    </label>
-    <button aria-label={`Remove ${label}`} onClick={onDelete} className="text-slate-500 hover:text-rose-400"><Trash2 className="w-4 h-4" /></button>
+const Row = ({ done, label, detail, onToggle, onDelete, disabled, kg, hint, onKg, onSwap }: any) => (
+  <div className="bg-slate-950 border border-slate-800 rounded-xl p-3">
+    <div className="flex items-center gap-3">
+      <label className="flex items-center gap-3 flex-1 cursor-pointer">
+        <input type="checkbox" checked={done} disabled={disabled} onChange={onToggle} className="w-5 h-5 accent-emerald-500" />
+        <span>
+          <span className={`block text-sm font-semibold ${done ? 'line-through text-slate-500' : 'text-white'}`}>{label}</span>
+          {detail && <span className="block text-xs text-slate-400">{detail}</span>}
+        </span>
+      </label>
+      {onKg && (
+        <input aria-label={`Weight for ${label} in kg`} type="number" inputMode="decimal" min={0} max={500} step={0.5} placeholder="kg" value={kg ?? ''}
+          onChange={(e) => onKg(e.target.value === '' ? undefined : Math.max(0, Math.min(500, Number(e.target.value))))}
+          className="w-16 bg-slate-900 border border-slate-800 rounded-lg px-2 py-1 text-xs text-white outline-none focus:border-emerald-500" />
+      )}
+      {onSwap && <button aria-label={`Swap ${label}`} onClick={onSwap} className="text-slate-500 hover:text-emerald-400"><Repeat className="w-4 h-4" /></button>}
+      <button aria-label={`Remove ${label}`} onClick={onDelete} className="text-slate-500 hover:text-rose-400"><Trash2 className="w-4 h-4" /></button>
+    </div>
+    {hint && <p className="text-[11px] text-emerald-300 mt-1 ml-8">{hint}</p>}
   </div>
 );
 
-export default function Training({ notify }: { notify: (m: string) => void }) {
+export default function Training({ notify, diet, withConsent }: { notify: (m: string) => void; diet: string; withConsent: (run: () => void) => void }) {
   const today = dateKey(new Date());
   const [prefs, setPrefs] = useState<Prefs>(() => read('profit_train_prefs', { style: 'Gym', level: 'Beginner', days: 3, goal: 'General Fitness' }));
   const [plan, setPlan] = useState<PlanDay[] | null>(() => read('profit_train_plan', null));
@@ -32,6 +43,10 @@ export default function Training({ notify }: { notify: (m: string) => void }) {
   const [exDetail, setExDetail] = useState('');
   const [habit, setHabit] = useState('');
   const [photo, setPhoto] = useState<string>();
+  const [showImport, setShowImport] = useState(false);
+  const [rule, setRule] = useState<string>(() => read('profit_plan_rule', ''));
+  const [imported, setImported] = useState<boolean>(() => read('profit_plan_src', '') === 'import');
+  const [swapTry, setSwapTry] = useState<Record<string, number>>({});
 
   useEffect(() => {
     try {
@@ -39,8 +54,10 @@ export default function Training({ notify }: { notify: (m: string) => void }) {
       localStorage.setItem('profit_train_plan', JSON.stringify(plan));
       localStorage.setItem('profit_train_days', JSON.stringify(days));
       localStorage.setItem('profit_train_routine', JSON.stringify(routine));
+      localStorage.setItem('profit_plan_rule', JSON.stringify(rule));
+      localStorage.setItem('profit_plan_src', JSON.stringify(imported ? 'import' : ''));
     } catch { notify('Storage is full. Changes may not be saved.'); }
-  }, [prefs, plan, days, routine]);
+  }, [prefs, plan, days, routine, rule, imported]);
 
   useEffect(() => {
     let live = true;
@@ -57,6 +74,62 @@ export default function Training({ notify }: { notify: (m: string) => void }) {
   const patch = (p: Partial<Day>) => setDays((all) => ({ ...all, [date]: { ...all[date], ...p } }));
   const setItems = (next: Item[]) => patch({ items: next, title });
   const { current, best } = streaks(days);
+
+  const applyImport = (r: PlanResult) => {
+    const parts: string[] = [];
+    if (r.workout.days.length) {
+      setPlan(toWeekPlan(r.workout));
+      setRule(r.workout.rule);
+      setImported(true);
+      setDays((all) => {
+        const old = all[today];
+        if (old?.items?.some((i) => i.done)) return all;
+        return { ...all, [today]: { ...old, items: undefined, title: undefined } };
+      });
+      parts.push(`${r.workout.days.length} workout days`);
+    }
+    if (r.meals.slots.length) {
+      try { localStorage.setItem('profit_meal_plan', JSON.stringify(r.meals.slots)); } catch { /* ignore */ }
+      window.dispatchEvent(new Event('profit-meal-plan'));
+      parts.push(`${r.meals.slots.length} meals (see the Chef tab)`);
+    }
+    setShowImport(false);
+    notify(`Imported ${parts.join(' and ')}${r.notes ? `. ${r.notes}` : ''}`);
+  };
+
+  const swap = (it: Item) => {
+    const n = swapTry[it.name] ?? 0;
+    const alt = swapFor(it.name, n);
+    if (!alt) return notify('No built-in swap for that one. Delete it and add your own below.');
+    setSwapTry({ ...swapTry, [it.name]: n + 1 });
+    setItems(items.map((x) => (x.id === it.id ? { ...x, name: alt, kg: undefined } : x)));
+  };
+
+  const week = (() => {
+    const keys = Array.from({ length: 7 }, (_, i) => dateKey(new Date(Date.now() - i * 86400000)));
+    const first = keys[keys.length - 1];
+    let sessions = 0, done = 0, total = 0;
+    const prs: string[] = [];
+    for (const k of keys) {
+      const list = days[k]?.items || planned(k);
+      const d = list.filter((i) => i.done).length;
+      if (d) sessions++;
+      done += d; total += list.length;
+      for (const it of list) {
+        if (!it.done || !it.kg) continue;
+        const before = Object.keys(days).filter((x) => x < first).flatMap((x) => (days[x].items || []).filter((i) => i.name.toLowerCase() === it.name.toLowerCase() && i.kg).map((i) => i.kg as number));
+        if (before.length && it.kg > Math.max(...before) && !prs.includes(it.name)) prs.push(`${it.name} ${it.kg} kg`);
+      }
+    }
+    return { sessions, done, total, prs };
+  })();
+
+  const shareText = () => {
+    if (!plan) return;
+    const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const t = [1, 2, 3, 4, 5, 6, 0].filter((d) => !/^Rest/.test(plan[d].title)).map((d) => `${names[d]}: ${plan[d].title}\n${plan[d].items.map(([n, x]) => `  - ${n}${x ? ` (${x})` : ''}`).join('\n')}`).join('\n\n');
+    copyText(`My ProFit AI workout plan\n\n${t}${rule ? `\n\n${rule}` : ''}`).then((ok) => notify(ok ? 'Plan copied. Paste it in any chat.' : 'Could not copy.'));
+  };
 
   const generate = () => {
     const next = buildPlan(prefs);
@@ -109,8 +182,11 @@ export default function Training({ notify }: { notify: (m: string) => void }) {
               </select>
             </label>
           ))}
-          <button onClick={generate} className={`${green} col-span-2 lg:col-span-1 self-end`}>{plan ? 'Update Plan' : 'Create Plan'}</button>
+          <button onClick={() => { setImported(false); setRule(''); generate(); }} className={`${green} col-span-2 lg:col-span-1 self-end`}>{plan ? 'Update Plan' : 'Create Plan'}</button>
         </div>
+        <button onClick={() => setShowImport(true)} className="mt-3 w-full flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 text-white font-semibold rounded-xl text-sm py-2.5">
+          <Sparkles className="w-4 h-4 text-emerald-400" />Import my plan from screenshots
+        </button>
         {plan && (
           <div className="mt-3 space-y-1">
             {[1, 2, 3, 4, 5, 6, 0].map((wd) => (
@@ -121,7 +197,24 @@ export default function Training({ notify }: { notify: (m: string) => void }) {
             ))}
           </div>
         )}
+        {plan && imported && (
+          <div className="mt-3 space-y-1 text-xs">
+            {rule && <p className="text-emerald-300">Plan rule: {rule}</p>}
+            {missingGroups(plan).length > 0 && <p className="text-amber-300">Plan check: nothing here trains {missingGroups(plan).join(', ')}. Consider adding it if you want a balanced week.</p>}
+          </div>
+        )}
+        {plan && <button onClick={shareText} className="mt-2 text-xs text-emerald-400 flex items-center gap-1"><Copy className="w-3.5 h-3.5" />Copy plan as text to share</button>}
         <p className="text-[11px] text-slate-500 mt-2">General templates, not medical or coaching advice. Warm up first and stop if something hurts.</p>
+      </div>
+
+      <div className={card}>
+        <h2 className="text-base font-bold text-white mb-2">Your week</h2>
+        <div className="grid grid-cols-3 gap-3 text-center">
+          <div><p className="text-xl font-extrabold text-emerald-400">{week.sessions}</p><p className="text-[11px] text-slate-400">workout days</p></div>
+          <div><p className="text-xl font-extrabold text-emerald-400">{week.total ? Math.round((week.done / week.total) * 100) : 0}%</p><p className="text-[11px] text-slate-400">exercises done</p></div>
+          <div><p className="text-xl font-extrabold text-emerald-400">{week.prs.length}</p><p className="text-[11px] text-slate-400">new best lifts</p></div>
+        </div>
+        <p className="text-[11px] text-slate-400 mt-2">{week.prs.length ? `New bests: ${week.prs.join(', ')}.` : 'Log your weights next to each exercise to see new bests here.'}</p>
       </div>
 
       <div className="grid lg:grid-cols-2 gap-5">
@@ -132,7 +225,10 @@ export default function Training({ notify }: { notify: (m: string) => void }) {
           </div>
           <p className="text-xs text-slate-400">{items.filter((i) => i.done).length} of {items.length} done</p>
           {items.map((it) => (
-            <Row key={it.id} done={it.done} label={it.name} detail={it.detail}
+            <Row key={it.id} done={it.done} label={it.name} detail={it.detail} kg={it.kg}
+              onKg={(v: number | undefined) => setItems(items.map((x) => (x.id === it.id ? { ...x, kg: v } : x)))}
+              onSwap={swapFor(it.name) ? () => swap(it) : undefined}
+              hint={(() => { const w = lastWeight(days, it.name, date); return w && !it.done ? `Last: ${w} kg. Add a rep, or try ${Math.round((w + 2.5) * 2) / 2} kg.` : ''; })()}
               onToggle={() => setItems(items.map((x) => (x.id === it.id ? { ...x, done: !x.done } : x)))}
               onDelete={() => setItems(items.filter((x) => x.id !== it.id))} />
           ))}
@@ -197,6 +293,7 @@ export default function Training({ notify }: { notify: (m: string) => void }) {
         </div>
         <p className="text-[11px] text-slate-500 mt-2">Tap a past date to open its sheet above.</p>
       </div>
+      {showImport && <PlanImport diet={diet} withConsent={withConsent} onResult={applyImport} onClose={() => setShowImport(false)} />}
     </div>
   );
 }
