@@ -32,7 +32,7 @@ export async function checkForUpdate(current: string): Promise<UpdateInfo | null
 
 // Downloads the new APK and opens Android's installer. Installing over the old app replaces it (same signing key).
 // If anything fails, the download link opens in the browser instead.
-export async function installUpdate(info: UpdateInfo, onProgress: (pct: number) => void): Promise<void> {
+export async function installUpdate(info: UpdateInfo, onProgress: (pct: number) => void): Promise<'installer' | 'browser'> {
   let listener: { remove: () => Promise<void> } | undefined;
   try {
     listener = await Filesystem.addListener('progress', (e) => {
@@ -41,8 +41,10 @@ export async function installUpdate(info: UpdateInfo, onProgress: (pct: number) 
     const res = await Filesystem.downloadFile({ url: info.url, path: 'ProFit-AI-update.apk', directory: Directory.Cache, progress: true });
     if (!res.path) throw new Error('download failed');
     await FileOpener.open({ filePath: res.path, contentType: 'application/vnd.android.package-archive', openWithDefault: true });
+    return 'installer';
   } catch {
     await Browser.open({ url: info.url });
+    return 'browser';
   } finally {
     await listener?.remove();
   }

@@ -517,8 +517,11 @@ export default function App() {
   const startUpdate = async () => {
     if (!update) return;
     setUpdatePct(0);
-    await installUpdate(update, setUpdatePct);
+    const how = await installUpdate(update, setUpdatePct);
     setUpdatePct(null);
+    showToast(how === 'installer'
+      ? 'Tap Install on the Android screen. If it says "App not installed", uninstall ProFit AI once, then install again.'
+      : 'Could not open the installer. Open the downloaded file from your browser and tap Install.');
   };
 
   const SRC: Record<string, RegExp> = {
