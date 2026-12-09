@@ -42,6 +42,7 @@ import { callAI, deleteAccount, eraseData, logOut, supabase } from './cloud';
 import Coach from './Coach';
 import Macros from './Macros';
 import MealPlan from './MealPlan';
+import Progress from './Progress';
 import { analyticsAvailable, analyticsChoice, setAnalytics, track } from './analytics';
 import Pantry from './Pantry';
 import { shrink } from './training';
@@ -304,6 +305,7 @@ export default function App() {
   const [aiKey, setAiKey] = useState(() => localStorage.getItem('profit_ai_key') || '');
   const [aiModel, setAiModel] = useState(() => localStorage.getItem('profit_ai_model') || 'gemini-3-flash-preview');
   const [showSettings, setShowSettings] = useState(false);
+  const [showProgress, setShowProgress] = useState(false);
   const [shareUsage, setShareUsage] = useState<'on' | 'off' | null>(() => analyticsChoice());
   const [askUsage, setAskUsage] = useState(() => analyticsAvailable() && analyticsChoice() === null);
   const [feedback, setFeedback] = useState('');
@@ -920,6 +922,14 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                 </div>
               );
             })()}
+
+            <button onClick={() => { setShowProgress(true); track('report_opened'); }} className="w-full flex items-center justify-between gap-3 bg-slate-900/90 border border-slate-800 hover:border-emerald-500/60 rounded-2xl p-4 text-left transition">
+              <span>
+                <span className="block text-base font-bold text-white">Weekly and monthly report</span>
+                <span className="block text-xs text-slate-400">Charts of protein, calories, steps and workouts, plus what to improve next.</span>
+              </span>
+              <TrendingUp className="w-6 h-6 text-emerald-400 shrink-0" />
+            </button>
             {/* Top Grid: Calorie/Protein Ring + Weight Goal Tracker */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Daily Calorie & Macro Card */}
@@ -2027,6 +2037,8 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
       )}
 
       {/* AI settings modal */}
+      {showProgress && <Progress foodLog={foodLog} activityByDay={activityByDay} weightLog={weightLog} profile={profile} onClose={() => setShowProgress(false)} />}
+
       {askUsage && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-3">
