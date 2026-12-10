@@ -45,6 +45,7 @@ import MealPlan from './MealPlan';
 import Progress from './Progress';
 import { analyticsAvailable, analyticsChoice, setAnalytics, track } from './analytics';
 import Pantry from './Pantry';
+import FoodPicker from './FoodPicker';
 import { shrink } from './training';
 import pkg from '../package.json';
 
@@ -1274,18 +1275,15 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                   <Plus className="w-5 h-5 text-emerald-400" />
                   Manual Food & Calorie Entry
                 </h3>
-                <p className="text-xs text-slate-400 mb-4">Quickly log custom meals, scoops, or snacks</p>
+                <p className="text-xs text-slate-400 mb-4">Type a food and pick it: calories, protein, carbs and fat fill in by themselves</p>
 
                 <form onSubmit={handleAddManualFood} className="space-y-3">
                   <div>
                     <label className="block text-xs text-slate-400 mb-1">Food / Meal Name *</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. 200g Grilled Chicken & Salad"
-                      value={manualFood.name}
-                      onChange={(e) => setManualFood({ ...manualFood, name: e.target.value })}
-                      className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-3 py-2 text-sm text-white outline-none"
+                    <FoodPicker
+                      name={manualFood.name}
+                      onName={(v) => setManualFood((m) => ({ ...m, name: v }))}
+                      onFill={(x) => setManualFood((m) => ({ ...m, ...x }))}
                     />
                   </div>
 
