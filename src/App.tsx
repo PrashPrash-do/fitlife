@@ -748,6 +748,30 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
   };
 
   // Manual Food Entry Submit
+  // Older entries that were saved with only calories (0 protein, carbs, fat): fill them in from the food tables.
+  const missingMacros = (e: any) => Number(e.calories) > 0 && !Number(e.protein) && !Number(e.carbs) && !Number(e.fats) && !e.fixTried;
+  const repairFoodLog = async (useAI: boolean) => {
+    const todo = foodLog.filter(missingMacros).slice(0, 10);
+    if (!todo.length) return;
+    setFoodLooking(true);
+    const fixed: Record<string, any> = {};
+    for (const e of todo) {
+      const look = await autoFill(e.name, useAI);
+      if (look && look.calories > 0) {
+        const off = Math.abs(e.calories - look.calories) / look.calories;
+        const k = off > 0.1 ? 1 : e.calories / look.calories;
+        const r1 = (n: number) => Math.round(n * 10) / 10;
+        fixed[e.id] = { calories: off > 0.1 ? look.calories : e.calories, protein: r1(look.protein * k), carbs: r1(look.carbs * k), fats: r1(look.fats * k), fiber: r1(look.fiber * k), source: look.source, fixTried: true };
+      } else if (useAI) fixed[e.id] = { fixTried: true };
+    }
+    setFoodLooking(false);
+    const n = Object.values(fixed).filter((x: any) => x.protein !== undefined).length;
+    if (Object.keys(fixed).length) setFoodLog((prev) => prev.map((e) => (fixed[e.id] ? { ...e, ...fixed[e.id] } : e)));
+    if (n) showToast(`Filled in nutrition for ${n} earlier meal${n === 1 ? '' : 's'}`);
+    else if (useAI) showToast('Could not find nutrition for those meals. Delete and add them again.');
+  };
+  useEffect(() => { repairFoodLog(false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const commitFood = (v: { name: string; mealType: string; calories: number; protein: number; carbs: number; fats: number; fiber: number; source: string }) => {
     const newEntry = {
       id: Date.now().toString(),
@@ -1279,6 +1303,15 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                     <Camera className="w-3.5 h-3.5" /> Scan Meal Photo
                   </button>
                 </div>
+                {foodLog.some(missingMacros) && (
+                  <button
+                    onClick={() => repairFoodLog(true)}
+                    disabled={foodLooking}
+                    className="w-full mb-3 bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-semibold py-2 rounded-xl text-xs disabled:opacity-60"
+                  >
+                    {foodLooking ? 'Looking up nutrition…' : 'Some meals have no protein, carbs or fat. Tap to fill them in'}
+                  </button>
+                )}
 
                 {todayLog.length === 0 ? (
                   <div className="text-center py-10 bg-slate-950/50 rounded-xl border border-dashed border-slate-800">

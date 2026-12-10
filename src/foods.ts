@@ -276,7 +276,7 @@ export function macrosFor(h: FoodHit, grams: number) {
 export type Looked = { name: string; calories: number; protein: number; carbs: number; fats: number; fiber: number; source: FoodHit['source']; note: string };
 
 // When someone types only a food name: built-in table first, then USDA (exact word match, per 100 g), then an AI estimate.
-export async function autoFill(raw: string): Promise<Looked | null> {
+export async function autoFill(raw: string, useAI = true): Promise<Looked | null> {
   const text = raw.trim();
   if (text.length < 2) return null;
   const m = text.match(/^(\d+(?:\.\d+)?)\s*(?:x|×)?\s*(.+)$/i);
@@ -299,6 +299,7 @@ export async function autoFill(raw: string): Promise<Looked | null> {
       }
     } catch { /* fall through to the AI estimate */ }
   }
+  if (!useAI) return null;
   try {
     const r = (await callAI({ kind: 'food', text }))?.result;
     if (!r || r.isFood === false || !(Number(r.calories) > 0)) return null;
