@@ -36,6 +36,21 @@ const SCAN_SCHEMA = {
   required: ["mealTitle", "totalCalories", "totalProtein", "totalCarbs", "totalFats", "gymTip", "items"],
 };
 
+const FOOD_PROMPT = `You are a nutrition database for a fitness app used mostly in India. The user typed what they ate.
+Work out the foods and the amount (use a normal Indian serving if no amount is given; honour counts like "2 roti" or "1 cup"), and give the TOTAL for everything typed.
+Use values consistent with the Indian Food Composition Tables (IFCT 2017, NIN) and USDA FoodData Central. Be realistic, not optimistic.
+Give calories (kcal), protein, carbs, fat and fibre in grams, the total weight in grams, and a short clean name.
+If the text is not a food or drink, set isFood to false and use zeros.`;
+
+const FOOD_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    isFood: { type: "BOOLEAN" }, name: { type: "STRING" }, grams: { type: "NUMBER" }, calories: { type: "NUMBER" },
+    protein: { type: "NUMBER" }, carbs: { type: "NUMBER" }, fats: { type: "NUMBER" }, fiber: { type: "NUMBER" },
+  },
+  required: ["isFood", "name", "grams", "calories", "protein", "carbs", "fats", "fiber"],
+};
+
 const PANTRY_SCHEMA = {
   type: "OBJECT",
   properties: {
@@ -230,6 +245,13 @@ Prefer high protein (the user still needs about ${left} g protein today). Give h
       contents: [{ role: "user", parts }],
       generationConfig: { responseMimeType: "application/json", responseSchema: PLAN_SCHEMA, temperature: 0.1 },
     };
+  } else if (body?.kind === "food") {
+    const text = typeof body.text === "string" ? body.text.trim().slice(0, 120) : "";
+    if (text.length < 2) return reply(400, { error: "bad_request" });
+    request = {
+      contents: [{ role: "user", parts: [{ text: `${FOOD_PROMPT}\n\nUser typed: ${JSON.stringify(text)}` }] }],
+      generationConfig: { responseMimeType: "application/json", responseSchema: FOOD_SCHEMA, temperature: 0.1 },
+    };
   } else if (body?.kind === "coach") {
     const msgs = Array.isArray(body.messages) ? body.messages.slice(-10) : [];
     const contents = msgs
@@ -288,7 +310,7 @@ Prefer high protein (the user still needs about ${left} g protein today). Give h
   if (!text) return reply(502, { error: "ai_empty" });
 
   const remaining = DAILY_LIMIT - used;
-  if (body.kind === "scan" || body.kind === "pantry" || body.kind === "report" || body.kind === "plan") {
+  if (body.kind === "scan" || body.kind === "pantry" || body.kind === "report" || body.kind === "plan" || body.kind === "food") {
     try { return reply(200, { result: JSON.parse(text), remaining }); } catch { return reply(502, { error: "ai_failed" }); }
   }
   return reply(200, { text, remaining });

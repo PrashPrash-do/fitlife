@@ -46,6 +46,7 @@ import Progress from './Progress';
 import { analyticsAvailable, analyticsChoice, setAnalytics, track } from './analytics';
 import Pantry from './Pantry';
 import FoodPicker from './FoodPicker';
+import { autoFill } from './foods';
 import { shrink } from './training';
 import pkg from '../package.json';
 
@@ -338,13 +339,15 @@ export default function App() {
   const fileInputRef = useRef(null);
 
   // Manual Food Entry State
+  const [foodLooking, setFoodLooking] = useState(false);
   const [manualFood, setManualFood] = useState({
     name: '',
     mealType: 'Lunch',
     calories: '',
     protein: '',
     carbs: '',
-    fats: ''
+    fats: '',
+    fiber: ''
   });
 
   // Kitchen / Playlist Filter State
@@ -744,24 +747,46 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
   };
 
   // Manual Food Entry Submit
-  const handleAddManualFood = (e) => {
+  const handleAddManualFood = async (e) => {
     e.preventDefault();
-    if (!manualFood.name || !manualFood.calories) return;
+    const f = manualFood;
+    const typed = (v: string) => v !== '' && v != null;
+    if (!f.name.trim()) return;
+    let calories = Number(f.calories) || 0, protein = Number(f.protein) || 0, carbs = Number(f.carbs) || 0, fats = Number(f.fats) || 0, fiber = Number(f.fiber) || 0;
+    let source = 'Manual';
+    // Anything left blank is filled in from the food tables (built-in, USDA) or an AI estimate. Numbers the user typed are kept.
+    if (!typed(f.calories) || !typed(f.protein) || !typed(f.carbs) || !typed(f.fats) || !typed(f.fiber)) {
+      setFoodLooking(true);
+      const look = await autoFill(f.name);
+      setFoodLooking(false);
+      if (look) {
+        const noMacros = !typed(f.protein) && !typed(f.carbs) && !typed(f.fats);
+        // They typed only calories: keep their calories and scale the food's nutrients to match.
+        const k = typed(f.calories) && noMacros && look.calories > 0 ? calories / look.calories : 1;
+        if (!typed(f.calories)) calories = look.calories;
+        if (!typed(f.protein)) protein = Math.round(look.protein * k * 10) / 10;
+        if (!typed(f.carbs)) carbs = Math.round(look.carbs * k * 10) / 10;
+        if (!typed(f.fats)) fats = Math.round(look.fats * k * 10) / 10;
+        if (!typed(f.fiber)) fiber = Math.round(look.fiber * k * 10) / 10;
+        source = look.source;
+        showToast(`${look.source}: ${look.note}`);
+      } else if (!typed(f.calories)) {
+        showToast('Could not find this food. Please type the calories.');
+        return;
+      }
+    }
     const newEntry = {
       id: Date.now().toString(),
       date: todayKey(),
-      name: manualFood.name,
-      mealType: manualFood.mealType,
-      calories: Number(manualFood.calories) || 0,
-      protein: Number(manualFood.protein) || 0,
-      carbs: Number(manualFood.carbs) || 0,
-      fats: Number(manualFood.fats) || 0,
+      name: f.name.trim(),
+      mealType: f.mealType,
+      calories, protein, carbs, fats, fiber,
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      source: 'Manual'
+      source
     };
     setFoodLog((prev) => [newEntry, ...prev]);
-    setManualFood({ name: '', mealType: 'Lunch', calories: '', protein: '', carbs: '', fats: '' });
-    showToast(`Added ${newEntry.name} to daily log!`);
+    setManualFood({ name: '', mealType: f.mealType, calories: '', protein: '', carbs: '', fats: '', fiber: '' });
+    showToast(`Added ${newEntry.name}: ${calories} kcal, ${protein}g protein`);
   };
 
   const handleDeleteFood = (id) => {
@@ -1253,6 +1278,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                             <span className="text-emerald-400 font-semibold">{item.protein}g P</span>
                             <span>{item.carbs}g C</span>
                             <span>{item.fats}g F</span>
+                            {item.fiber > 0 && <span>{item.fiber}g fibre</span>}
                           </div>
                         </div>
 
@@ -1275,7 +1301,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                   <Plus className="w-5 h-5 text-emerald-400" />
                   Manual Food & Calorie Entry
                 </h3>
-                <p className="text-xs text-slate-400 mb-4">Type a food and pick it: calories, protein, carbs and fat fill in by themselves</p>
+                <p className="text-xs text-slate-400 mb-4">Type a food name and tap Add. Calories, protein, carbs, fat and fibre fill in by themselves. Numbers you type are kept.</p>
 
                 <form onSubmit={handleAddManualFood} className="space-y-3">
                   <div>
@@ -1304,12 +1330,11 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs text-slate-400 mb-1">Calories (kcal) *</label>
+                      <label className="block text-xs text-slate-400 mb-1">Calories (kcal)</label>
                       <input
                         type="number"
-                        required
                         min="1"
-                        placeholder="350"
+                        placeholder="auto"
                         value={manualFood.calories}
                         onChange={(e) => setManualFood({ ...manualFood, calories: e.target.value })}
                         className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-3 py-2 text-sm text-white outline-none"
@@ -1317,7 +1342,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-4 gap-2">
                     <div>
                       <label className="block text-[11px] text-emerald-400 font-semibold mb-1">Protein (g)</label>
                       <input
@@ -1351,13 +1376,25 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                         className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-2.5 py-2 text-sm text-white outline-none"
                       />
                     </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-400 mb-1">Fibre (g)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="3"
+                        value={manualFood.fiber}
+                        onChange={(e) => setManualFood({ ...manualFood, fiber: e.target.value })}
+                        className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-2.5 py-2 text-sm text-white outline-none"
+                      />
+                    </div>
                   </div>
 
                   <button
                     type="submit"
-                    className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2.5 rounded-xl text-sm shadow-lg shadow-emerald-500/20 transition mt-2"
+                    disabled={foodLooking}
+                    className="w-full bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-bold py-2.5 rounded-xl text-sm shadow-lg shadow-emerald-500/20 transition mt-2"
                   >
-                    + Add to Daily Log
+                    {foodLooking ? 'Looking up nutrition…' : '+ Add to Daily Log'}
                   </button>
                 </form>
               </div>

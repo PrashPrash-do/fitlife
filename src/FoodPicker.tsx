@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { macrosFor, searchBuiltIn, searchOnline, type FoodHit } from './foods';
 
-type Filled = { calories: string; protein: string; carbs: string; fats: string };
+type Filled = { calories: string; protein: string; carbs: string; fats: string; fiber: string };
 
 // Name box with suggestions. Pick a food, set how much you ate, and calories/protein/carbs/fat fill in by themselves.
 export default function FoodPicker({ name, onName, onFill }: { name: string; onName: (v: string) => void; onFill: (m: Filled) => void }) {
@@ -19,7 +19,7 @@ export default function FoodPicker({ name, onName, onFill }: { name: string; onN
     if (!(n > 0)) return;
     const grams = u === 'grams' ? n : n * h.servingG;
     const m = macrosFor(h, grams);
-    onFill({ calories: String(m.calories), protein: String(m.protein), carbs: String(m.carbs), fats: String(m.fats) });
+    onFill({ calories: String(m.calories), protein: String(m.protein), carbs: String(m.carbs), fats: String(m.fats), fiber: String(m.fiber) });
   };
 
   useEffect(() => {

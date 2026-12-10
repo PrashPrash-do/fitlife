@@ -1,12 +1,14 @@
+import { callAI } from './cloud';
+
 // Food lookup for the manual entry form.
 // 1) Built-in table of common Indian and everyday foods (works offline).
 // 2) Online: USDA FoodData Central (US government, free) and Open Food Facts (free, packaged foods).
 // Built-in values are typical figures per serving based on Indian food composition tables (NIN/IFCT) and USDA data. They are estimates.
 
-export type Per100 = { kcal: number; p: number; c: number; f: number };
+export type Per100 = { kcal: number; p: number; c: number; f: number; fib: number };
 export type FoodHit = {
   name: string;
-  source: 'Built-in' | 'USDA' | 'Open Food Facts';
+  source: 'Built-in' | 'USDA' | 'Open Food Facts' | 'AI estimate';
   per100: Per100;
   servingG: number;       // default serving in grams
   servingLabel: string;   // e.g. "1 roti"
@@ -96,12 +98,94 @@ const RAW: [string, string, string, number, number, number, number, number][] = 
   ['Sugar', 'cheeni', '1 tsp', 4, 16, 0, 4, 0],
 ];
 
-const per100 = (g: number, k: number, p: number, c: number, f: number): Per100 => ({
-  kcal: (k / g) * 100, p: (p / g) * 100, c: (c / g) * 100, f: (f / g) * 100,
+const FIBER: Record<string, number> = {
+  'Roti / Chapati': 2,
+  'Paratha (plain)': 2.5,
+  'Aloo paratha': 3,
+  'Thepla': 2,
+  'Plain rice (cooked)': 0.6,
+  'Jeera rice': 0.8,
+  'Lemon rice': 1,
+  'Curd rice': 0.5,
+  'Khichdi': 4,
+  'Chicken biryani': 2,
+  'Veg biryani': 4,
+  'Veg fried rice': 2,
+  'Dal (plain)': 4,
+  'Dal tadka': 4,
+  'Rajma curry': 6,
+  'Chole': 7,
+  'Sambar': 3.5,
+  'Paneer (raw)': 0,
+  'Paneer butter masala': 2,
+  'Palak paneer': 3,
+  'Paneer bhurji': 1,
+  'Chicken curry': 2,
+  'Butter chicken': 2,
+  'Tandoori chicken': 0.5,
+  'Grilled chicken breast': 0,
+  'Mutton curry': 2,
+  'Fish curry': 1.5,
+  'Grilled fish': 0,
+  'Egg (boiled)': 0,
+  'Omelette': 0.3,
+  'Egg bhurji': 1,
+  'Egg roll': 2,
+  'Chicken roll': 2.5,
+  'Idli': 0.8,
+  'Plain dosa': 1,
+  'Masala dosa': 3.5,
+  'Uttapam': 2,
+  'Medu vada': 2,
+  'Upma': 3,
+  'Poha': 2.5,
+  'Besan chilla': 2.5,
+  'Moong dal chilla': 3,
+  'Samosa': 2.5,
+  'Vada pav': 3,
+  'Pav bhaji': 6,
+  'Oats (dry)': 4,
+  'Oats porridge with milk': 4,
+  'Milk (toned)': 0,
+  'Curd / Dahi': 0,
+  'Buttermilk': 0,
+  'Whey protein': 0.5,
+  'Banana': 3,
+  'Apple': 4.4,
+  'Mango': 2.6,
+  'Peanuts': 2.4,
+  'Almonds': 1.5,
+  'Peanut butter': 1,
+  'Sprouts (moong)': 3,
+  'Soya chunks (dry)': 4,
+  'Tofu': 0.3,
+  'Sweet potato (boiled)': 3,
+  'Bread slice (white)': 0.8,
+  'Bread slice (brown)': 1.8,
+  'Veg sandwich': 4,
+  'Chicken sandwich': 3,
+  'Instant noodles': 2,
+  'Pizza slice': 2,
+  'Veg burger': 3,
+  'Chicken burger': 2.5,
+  'French fries': 3.8,
+  'Gulab jamun': 0.2,
+  'Rasgulla': 0,
+  'Jalebi': 0.2,
+  'Ice cream': 0.3,
+  'Tea with milk and sugar': 0,
+  'Coffee with milk': 0,
+  'Ghee': 0,
+  'Butter': 0,
+  'Sugar': 0,
+};
+
+const per100 = (g: number, k: number, p: number, c: number, f: number, fb: number): Per100 => ({
+  kcal: (k / g) * 100, p: (p / g) * 100, c: (c / g) * 100, f: (f / g) * 100, fib: (fb / g) * 100,
 });
 
 export const BUILT_IN: (FoodHit & { keys: string })[] = RAW.map(([name, alt, label, g, k, p, c, f]) => ({
-  name, source: 'Built-in' as const, per100: per100(g, k, p, c, f), servingG: g, servingLabel: label,
+  name, source: 'Built-in' as const, per100: per100(g, k, p, c, f, FIBER[name] ?? 0), servingG: g, servingLabel: label,
   detail: `${label} ≈ ${g} g`, keys: `${name} ${alt}`.toLowerCase(),
 }));
 
@@ -142,13 +226,13 @@ async function searchUSDA(q: string, signal?: AbortSignal): Promise<FoodHit[]> {
       const n = (food.foodNutrients || []).find((x: any) => ids.includes(String(x.nutrientNumber)) || ids.includes(String(x.nutrientId)));
       return n ? num(n.value) : 0;
     };
-    const p = get('203', '1003'), c = get('205', '1005'), f = get('204', '1004');
+    const p = get('203', '1003'), c = get('205', '1005'), f = get('204', '1004'), fib = get('291', '1079');
     let kcal = get('208', '1008');
     if (!kcal) kcal = p * 4 + c * 4 + f * 9;
     if (!kcal && !p && !c && !f) continue;
     out.push({
       name: String(food.description || '').replace(/\b([A-Z]{2,})\b/g, (m) => m[0] + m.slice(1).toLowerCase()),
-      source: 'USDA', per100: { kcal, p, c, f }, servingG: 100, servingLabel: '100 g', detail: 'per 100 g · USDA FoodData Central',
+      source: 'USDA', per100: { kcal, p, c, f, fib }, servingG: 100, servingLabel: '100 g', detail: 'per 100 g · USDA FoodData Central',
     });
   }
   return out;
@@ -163,11 +247,11 @@ async function searchOFF(q: string, signal?: AbortSignal): Promise<FoodHit[]> {
   for (const pr of j.products || []) {
     const n = pr.nutriments || {};
     const kcal = num(n['energy-kcal_100g']) || num(n['energy_100g']) / 4.184;
-    const p = num(n['proteins_100g']), c = num(n['carbohydrates_100g']), f = num(n['fat_100g']);
+    const p = num(n['proteins_100g']), c = num(n['carbohydrates_100g']), f = num(n['fat_100g']), fib = num(n['fiber_100g']);
     if (!pr.product_name || (!kcal && !p && !c && !f)) continue;
     out.push({
       name: `${pr.product_name}${pr.brands ? ` (${String(pr.brands).split(',')[0]})` : ''}`,
-      source: 'Open Food Facts', per100: { kcal, p, c, f }, servingG: 100, servingLabel: '100 g', detail: 'per 100 g · Open Food Facts',
+      source: 'Open Food Facts', per100: { kcal, p, c, f, fib }, servingG: 100, servingLabel: '100 g', detail: 'per 100 g · Open Food Facts',
     });
   }
   return out;
@@ -185,5 +269,40 @@ export function macrosFor(h: FoodHit, grams: number) {
     protein: round(h.per100.p * k),
     carbs: round(h.per100.c * k),
     fats: round(h.per100.f * k),
+    fiber: round(h.per100.fib * k),
   };
+}
+
+export type Looked = { name: string; calories: number; protein: number; carbs: number; fats: number; fiber: number; source: FoodHit['source']; note: string };
+
+// When someone types only a food name: built-in table first, then USDA (exact word match, per 100 g), then an AI estimate.
+export async function autoFill(raw: string): Promise<Looked | null> {
+  const text = raw.trim();
+  if (text.length < 2) return null;
+  const m = text.match(/^(\d+(?:\.\d+)?)\s*(?:x|×)?\s*(.+)$/i);
+  const qty = m ? Math.min(20, Math.max(0.25, Number(m[1]))) : 1;
+  const q = m ? m[2] : text;
+
+  const b = searchBuiltIn(q, 1)[0];
+  if (b) {
+    const x = macrosFor(b, b.servingG * qty);
+    return { name: text, ...x, source: 'Built-in', note: `${qty === 1 ? '' : qty + ' × '}${b.servingLabel} (typical value)` };
+  }
+  if (!m) {
+    try {
+      const words = norm(q).split(' ').filter((w) => w.length > 2);
+      const hits = await Promise.race([searchUSDA(q), new Promise<FoodHit[]>((r) => setTimeout(() => r([]), 6000))]);
+      const h = hits.find((x) => words.length && words.every((w) => norm(x.name).includes(w)));
+      if (h) {
+        const x = macrosFor(h, 100);
+        return { name: text, ...x, source: 'USDA', note: 'per 100 g, USDA FoodData Central' };
+      }
+    } catch { /* fall through to the AI estimate */ }
+  }
+  try {
+    const r = (await callAI({ kind: 'food', text }))?.result;
+    if (!r || r.isFood === false || !(Number(r.calories) > 0)) return null;
+    const n = (v: unknown) => Math.max(0, Math.round(Number(v) * 10) / 10) || 0;
+    return { name: text, calories: Math.round(Number(r.calories)), protein: n(r.protein), carbs: n(r.carbs), fats: n(r.fats), fiber: n(r.fiber), source: 'AI estimate', note: `about ${Math.round(Number(r.grams) || 0)} g, estimate` };
+  } catch { return null; }
 }
