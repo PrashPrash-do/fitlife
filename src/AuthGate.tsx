@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import { SUPABASE_KEY, SUPABASE_URL, push, startSync, supabase } from './cloud';
 import App from './App';
 import { listenForSignIn, signInWith } from './social';
+import Splash from './Splash';
 
 const field = 'w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-500';
 
@@ -33,7 +34,17 @@ const Screen = ({ children }: { children: React.ReactNode }) => (
   </div>
 );
 
+// The launch animation shows at least this long on a cold start, and longer only if the app is still loading.
+const BORN = Date.now();
+const MIN_SPLASH_MS = 1700;
+
 export default function AuthGate() {
+  const [minDone, setMinDone] = useState(() => Date.now() - BORN >= MIN_SPLASH_MS);
+  useEffect(() => {
+    if (minDone) return;
+    const t = setTimeout(() => setMinDone(true), Math.max(0, MIN_SPLASH_MS - (Date.now() - BORN)));
+    return () => clearTimeout(t);
+  }, []);
   const [user, setUser] = useState<string | null | undefined>(undefined);
   const [ready, setReady] = useState('');
   const [failed, setFailed] = useState(false);
@@ -123,6 +134,7 @@ export default function AuthGate() {
     }
   };
 
+  if (!minDone) return <Splash />;
   if (mode === 'reset' && user) return (
     <Screen>
       <p className="text-sm text-slate-300">Choose a new password</p>
@@ -140,7 +152,7 @@ export default function AuthGate() {
       <button onClick={() => location.reload()} className="w-full bg-emerald-500 text-slate-950 font-bold py-2.5 rounded-xl text-sm">Try again</button>
     </Screen>
   );
-  if (user !== null) return <Screen><p className="text-sm text-slate-400">Loading…</p></Screen>;
+  if (user !== null) return <Splash />;
 
   if (mode === 'forgot') return (
     <Screen>

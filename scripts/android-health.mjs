@@ -46,3 +46,6 @@ const javaDir = 'android/app/src/main/java/com/prashanth/fitlife';
 mkdirSync(javaDir, { recursive: true });
 for (const f of readdirSync('scripts/android-native')) cpSync(`scripts/android-native/${f}`, `${javaDir}/${f}`);
 edit('android/app/build.gradle', /^dependencies \{/m, 'dependencies {\n    implementation "androidx.work:work-runtime:2.9.1"\n    implementation "com.google.guava:guava:32.1.3-android"');
+
+// Dark launch background so there is no white flash before the animation.
+edit('android/app/src/main/res/values/styles.xml', /<item name="android:background">@drawable\/splash<\/item>/, '<item name="android:background">#07080A</item>\n        <item name="windowSplashScreenBackground">#07080A</item>');
