@@ -49,3 +49,23 @@ edit('android/app/build.gradle', /^dependencies \{/m, 'dependencies {\n    imple
 
 // Dark launch background so there is no white flash before the animation.
 edit('android/app/src/main/res/values/styles.xml', /<item name="android:background">@drawable\/splash<\/item>/, '<item name="android:background">#07080A</item>\n        <item name="windowSplashScreenBackground">#07080A</item>');
+
+// Sign with our fixed key every time (the committed keystore), so each new APK installs over the old one.
+// Also give each release a growing versionCode and a real versionName.
+import { copyFileSync } from 'node:fs';
+copyFileSync('scripts/signing/debug.keystore', 'android/app/profit.keystore');
+const pkgVersion = JSON.parse(readFileSync('package.json', 'utf8')).version;
+const [maj, min, pat] = pkgVersion.split('.').map(Number);
+const versionCode = maj * 10000 + min * 100 + pat;
+edit('android/app/build.gradle', /versionCode 1\b/, `versionCode ${versionCode}`);
+edit('android/app/build.gradle', /versionName "1\.0"/, `versionName "${pkgVersion}"`);
+edit('android/app/build.gradle', /^    buildTypes \{/m,
+  `    signingConfigs {
+        debug {
+            storeFile file('profit.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+    buildTypes {`);
