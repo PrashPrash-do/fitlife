@@ -340,6 +340,7 @@ export default function App() {
 
   // Manual Food Entry State
   const [foodLooking, setFoodLooking] = useState(false);
+  const [foodCheck, setFoodCheck] = useState<null | { base: { name: string; mealType: string }; mine: any; sug: any; reasons: string[]; source: string }>(null);
   const [manualFood, setManualFood] = useState({
     name: '',
     mealType: 'Lunch',
@@ -747,46 +748,80 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
   };
 
   // Manual Food Entry Submit
+  const commitFood = (v: { name: string; mealType: string; calories: number; protein: number; carbs: number; fats: number; fiber: number; source: string }) => {
+    const newEntry = {
+      id: Date.now().toString(),
+      date: todayKey(),
+      ...v,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+    setFoodLog((prev) => [newEntry, ...prev]);
+    setManualFood({ name: '', mealType: v.mealType, calories: '', protein: '', carbs: '', fats: '', fiber: '' });
+    return newEntry;
+  };
+
   const handleAddManualFood = async (e) => {
     e.preventDefault();
     const f = manualFood;
     const typed = (v: string) => v !== '' && v != null;
     if (!f.name.trim()) return;
+    const num1 = (n: number) => Math.round(n * 10) / 10;
     let calories = Number(f.calories) || 0, protein = Number(f.protein) || 0, carbs = Number(f.carbs) || 0, fats = Number(f.fats) || 0, fiber = Number(f.fiber) || 0;
-    let source = 'Manual';
-    // Anything left blank is filled in from the food tables (built-in, USDA) or an AI estimate. Numbers the user typed are kept.
-    if (!typed(f.calories) || !typed(f.protein) || !typed(f.carbs) || !typed(f.fats) || !typed(f.fiber)) {
-      setFoodLooking(true);
-      const look = await autoFill(f.name);
-      setFoodLooking(false);
-      if (look) {
-        const noMacros = !typed(f.protein) && !typed(f.carbs) && !typed(f.fats);
-        // They typed only calories: keep their calories and scale the food's nutrients to match.
-        const k = typed(f.calories) && noMacros && look.calories > 0 ? calories / look.calories : 1;
-        if (!typed(f.calories)) calories = look.calories;
-        if (!typed(f.protein)) protein = Math.round(look.protein * k * 10) / 10;
-        if (!typed(f.carbs)) carbs = Math.round(look.carbs * k * 10) / 10;
-        if (!typed(f.fats)) fats = Math.round(look.fats * k * 10) / 10;
-        if (!typed(f.fiber)) fiber = Math.round(look.fiber * k * 10) / 10;
-        source = look.source;
-        showToast(`${look.source}: ${look.note}`);
-      } else if (!typed(f.calories)) {
-        showToast('Could not find this food. Please type the calories.');
+    const base = { name: f.name.trim(), mealType: f.mealType };
+    const everything = typed(f.calories) && typed(f.protein) && typed(f.carbs) && typed(f.fats);
+    setFoodLooking(true);
+    const look = await autoFill(f.name);
+    setFoodLooking(false);
+
+    // 1) The person typed every number: only check them. Ask before changing anything.
+    if (everything) {
+      const reasons: string[] = [];
+      let sug = { calories, protein, carbs, fats, fiber: typed(f.fiber) ? fiber : (look ? look.fiber : 0) };
+      const est = 4 * protein + 4 * carbs + 9 * fats;
+      if (calories > 0 && Math.abs(est - calories) / calories > 0.25 && Math.abs(est - calories) > 40) {
+        reasons.push(`Your protein, carbs and fat add up to about ${Math.round(est)} kcal, but you entered ${calories} kcal.`);
+        if (!look) sug = { ...sug, calories: Math.round(est) };
+      }
+      if (look && look.calories > 0) {
+        const off = Math.abs(calories - look.calories) / look.calories;
+        const pOff = Math.abs(protein - look.protein);
+        if (off > 0.3 && Math.abs(calories - look.calories) > 50) reasons.push(`A typical ${base.name} is about ${look.calories} kcal (${look.source}), you entered ${calories} kcal.`);
+        else if (pOff > 8 && pOff / Math.max(look.protein, 1) > 0.5) reasons.push(`A typical ${base.name} has about ${look.protein} g protein (${look.source}), you entered ${protein} g.`);
+        if (reasons.length) sug = { calories: look.calories, protein: look.protein, carbs: look.carbs, fats: look.fats, fiber: look.fiber };
+      }
+      if (reasons.length) {
+        setFoodCheck({ base, mine: { calories, protein, carbs, fats, fiber }, sug, reasons, source: look ? look.source : 'Manual' });
         return;
       }
+      if (!typed(f.fiber) && look) fiber = look.fiber;
+      const ent = commitFood({ ...base, calories, protein, carbs, fats, fiber, source: 'Manual' });
+      showToast(`Added ${ent.name}: ${calories} kcal, ${protein}g protein`);
+      return;
     }
-    const newEntry = {
-      id: Date.now().toString(),
-      date: todayKey(),
-      name: f.name.trim(),
-      mealType: f.mealType,
-      calories, protein, carbs, fats, fiber,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      source
-    };
-    setFoodLog((prev) => [newEntry, ...prev]);
-    setManualFood({ name: '', mealType: f.mealType, calories: '', protein: '', carbs: '', fats: '', fiber: '' });
-    showToast(`Added ${newEntry.name}: ${calories} kcal, ${protein}g protein`);
+
+    // 2) Something is blank: fill it in. If only calories were typed and they are far from the typical value, correct them.
+    if (!look) {
+      if (!typed(f.calories)) { showToast('Could not find this food. Please type the calories.'); return; }
+      const ent = commitFood({ ...base, calories, protein, carbs, fats, fiber, source: 'Manual' });
+      showToast(`Added ${ent.name}: ${calories} kcal. Could not find its protein, carbs and fat.`);
+      return;
+    }
+    const noMacros = !typed(f.protein) && !typed(f.carbs) && !typed(f.fats);
+    let note = `${look.source}: ${look.note}`;
+    let k = 1;
+    if (typed(f.calories) && noMacros && look.calories > 0) {
+      const off = Math.abs(calories - look.calories) / look.calories;
+      if (off > 0.1) {
+        note = `Corrected ${calories} to ${look.calories} kcal (typical ${base.name}, ${look.source}).`;
+        calories = look.calories;
+      } else k = calories / look.calories;
+    } else if (!typed(f.calories)) calories = look.calories;
+    if (!typed(f.protein)) protein = num1(look.protein * k);
+    if (!typed(f.carbs)) carbs = num1(look.carbs * k);
+    if (!typed(f.fats)) fats = num1(look.fats * k);
+    if (!typed(f.fiber)) fiber = num1(look.fiber * k);
+    commitFood({ ...base, calories, protein, carbs, fats, fiber, source: look.source });
+    showToast(`Added ${base.name}: ${calories} kcal, ${protein}g protein. ${note}`);
   };
 
   const handleDeleteFood = (id) => {
@@ -2073,6 +2108,35 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
 
       {/* AI settings modal */}
       {showProgress && <Progress foodLog={foodLog} activityByDay={activityByDay} weightLog={weightLog} profile={profile} onClose={() => setShowProgress(false)} />}
+
+      {foodCheck && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-3">
+            <h3 className="text-lg font-bold text-white">Check these numbers</h3>
+            {foodCheck.reasons.map((r, i) => <p key={i} className="text-sm text-slate-300">{r}</p>)}
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="bg-slate-950 border border-slate-800 rounded-xl p-2.5">
+                <div className="text-slate-400 mb-1">You entered</div>
+                <div className="text-white font-bold">{foodCheck.mine.calories} kcal</div>
+                <div className="text-slate-300">{foodCheck.mine.protein}P {foodCheck.mine.carbs}C {foodCheck.mine.fats}F</div>
+              </div>
+              <div className="bg-slate-950 border border-emerald-500/40 rounded-xl p-2.5">
+                <div className="text-emerald-400 mb-1">Suggested</div>
+                <div className="text-white font-bold">{foodCheck.sug.calories} kcal</div>
+                <div className="text-slate-300">{foodCheck.sug.protein}P {foodCheck.sug.carbs}C {foodCheck.sug.fats}F</div>
+              </div>
+            </div>
+            <button
+              onClick={() => { const c = foodCheck; setFoodCheck(null); commitFood({ ...c.base, ...c.sug, source: c.source }); showToast(`Added ${c.base.name} with the suggested numbers`); }}
+              className="w-full bg-emerald-500 text-slate-950 font-bold py-2.5 rounded-xl text-sm"
+            >Use suggested numbers</button>
+            <button
+              onClick={() => { const c = foodCheck; setFoodCheck(null); commitFood({ ...c.base, ...c.mine, source: 'Manual' }); showToast(`Added ${c.base.name} with your numbers`); }}
+              className="w-full bg-slate-800 text-slate-200 font-semibold py-2 rounded-xl text-xs"
+            >Keep my numbers</button>
+          </div>
+        </div>
+      )}
 
       {askUsage && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
