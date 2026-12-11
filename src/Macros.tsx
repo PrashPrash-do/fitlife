@@ -91,10 +91,18 @@ export default function Macros({ profile, setProfile, totals, notify, withConsen
           </label>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 text-center">
-          <div className="bg-slate-950 rounded-xl p-3 border border-slate-800"><p className="text-[11px] text-slate-400">Resting burn</p><p className="font-bold text-white">{plan.bmr}</p></div>
-          <div className="bg-slate-950 rounded-xl p-3 border border-slate-800"><p className="text-[11px] text-slate-400">Maintenance</p><p className="font-bold text-white">{plan.maintenance}</p></div>
-          <div className="bg-slate-950 rounded-xl p-3 border border-emerald-500/40"><p className="text-[11px] text-emerald-400">Your target</p><p className="font-bold text-white">{plan.calories}</p></div>
+        <div className="grid grid-cols-3 gap-2">
+          {[
+            { label: 'Resting burn', value: plan.bmr, tone: 'border-slate-800', text: 'text-slate-400' },
+            { label: 'Maintenance', value: plan.maintenance, tone: 'border-slate-800', text: 'text-slate-400' },
+            { label: 'Your target', value: plan.calories, tone: 'border-emerald-500/40', text: 'text-emerald-400' },
+          ].map((t) => (
+            <div key={t.label} className={`bg-slate-950 rounded-xl px-1 py-3 border ${t.tone} flex flex-col items-center justify-center gap-1 min-h-[76px]`}>
+              <p className={`text-[10px] leading-none whitespace-nowrap ${t.text}`}>{t.label}</p>
+              <p className="text-xl font-bold text-white leading-none">{t.value}</p>
+              <p className="text-[9px] leading-none text-slate-500">kcal / day</p>
+            </div>
+          ))}
         </div>
 
         <div className="grid grid-cols-3 gap-2 text-center">

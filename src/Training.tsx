@@ -41,7 +41,8 @@ export default function Training({ notify, diet, withConsent }: { notify: (m: st
   const [date, setDate] = useState(today);
   const [month, setMonth] = useState(() => today.slice(0, 7));
   const [exName, setExName] = useState('');
-  const [exDetail, setExDetail] = useState('');
+  const [exSets, setExSets] = useState('');
+  const [exReps, setExReps] = useState('');
   const [habit, setHabit] = useState('');
   const [photo, setPhoto] = useState<string>();
   const [showImport, setShowImport] = useState(false);
@@ -233,10 +234,20 @@ export default function Training({ notify, diet, withConsent }: { notify: (m: st
               onToggle={() => { if (!it.done) track('exercise_done'); setItems(items.map((x) => (x.id === it.id ? { ...x, done: !x.done } : x))); }}
               onDelete={() => setItems(items.filter((x) => x.id !== it.id))} />
           ))}
-          <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (!exName.trim()) return; setItems([...items, { id: `c${Date.now()}`, name: exName.trim(), detail: exDetail.trim(), done: false }]); setExName(''); setExDetail(''); }}>
-            <input placeholder="Add exercise" value={exName} onChange={(e) => setExName(e.target.value)} className={`${field} flex-1 min-w-0`} />
-            <input placeholder="Sets x reps" value={exDetail} onChange={(e) => setExDetail(e.target.value)} className={`${field} w-28`} />
-            <button aria-label="Add exercise" className={green}><Plus className="w-4 h-4" /></button>
+          <form className="space-y-2" onSubmit={(e) => {
+            e.preventDefault();
+            if (!exName.trim()) return;
+            const sets = exSets.trim(), reps = exReps.trim();
+            const detail = sets && reps ? `${sets}×${reps}` : sets ? `${sets} sets` : reps ? `${reps} reps` : '';
+            setItems([...items, { id: `c${Date.now()}`, name: exName.trim(), detail, done: false }]);
+            setExName(''); setExSets(''); setExReps('');
+          }}>
+            <input placeholder="Exercise name" value={exName} onChange={(e) => setExName(e.target.value)} className={`${field} w-full`} />
+            <div className="flex gap-2">
+              <input inputMode="numeric" placeholder="Sets" value={exSets} onChange={(e) => setExSets(e.target.value)} className={`${field} flex-1 min-w-0`} />
+              <input inputMode="numeric" placeholder="Reps" value={exReps} onChange={(e) => setExReps(e.target.value)} className={`${field} flex-1 min-w-0`} />
+              <button aria-label="Add exercise" className={green}><Plus className="w-4 h-4" /></button>
+            </div>
           </form>
         </div>
 

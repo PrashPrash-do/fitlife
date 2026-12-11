@@ -36,7 +36,7 @@ const Screen = ({ children }: { children: React.ReactNode }) => (
 
 // The launch animation shows at least this long on a cold start, and longer only if the app is still loading.
 const BORN = Date.now();
-const MIN_SPLASH_MS = 1700;
+const MIN_SPLASH_MS = 2100;
 
 export default function AuthGate() {
   const [minDone, setMinDone] = useState(() => Date.now() - BORN >= MIN_SPLASH_MS);

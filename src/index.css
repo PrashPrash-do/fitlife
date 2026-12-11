@@ -19,17 +19,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* Launch splash */
 .splash { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: radial-gradient(circle at 50% 42%, #14180a 0%, #07080a 62%); }
-.splash-mark { width: 120px; height: 120px; overflow: visible; }
-.splash-ring { stroke-dasharray: 277; animation: sp-ring .75s cubic-bezier(.6,0,.2,1) both; }
-.splash-bolt { stroke-dasharray: 300; animation: sp-bolt .6s .3s ease-out both, sp-fill .25s .85s ease-out both, sp-glow 1.6s 1.7s ease-in-out infinite alternate; }
-.splash-shock { transform-origin: 50px 50px; opacity: 0; animation: sp-shock .6s .85s ease-out both; }
+.splash-canvas { width: 132px; height: 132px; display: block; animation: sp-glow 1.6s 2s ease-in-out infinite alternate; }
 .splash-word { display: flex; font-family: 'Barlow Condensed', 'Inter Variable', sans-serif; font-weight: 800; font-size: 44px; line-height: 1; letter-spacing: .06em; color: #ececec; white-space: pre; }
-.splash-word i { font-style: normal; display: inline-block; animation: sp-rise .45s calc(1s + var(--i) * .05s) cubic-bezier(.2,.9,.3,1.2) both; }
+.splash-word i { font-style: normal; display: inline-block; animation: sp-rise .45s calc(1.25s + var(--i) * .05s) cubic-bezier(.2,.9,.3,1.2) both; }
 .splash-word .f { color: #c8ff00; }
-@keyframes sp-ring { from { stroke-dashoffset: 277; } to { stroke-dashoffset: 0; } }
-@keyframes sp-bolt { from { stroke-dashoffset: 300; fill-opacity: 0; } to { stroke-dashoffset: 0; fill-opacity: 0; } }
-@keyframes sp-fill { from { fill-opacity: 0; } to { fill-opacity: 1; } }
-@keyframes sp-shock { 0% { opacity: .8; transform: scale(.8); } 100% { opacity: 0; transform: scale(1.7); } }
 @keyframes sp-rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
-@keyframes sp-glow { from { filter: drop-shadow(0 0 0 rgba(200,255,0,0)); } to { filter: drop-shadow(0 0 8px rgba(200,255,0,.7)); } }
-@media (prefers-reduced-motion: reduce) { .splash *, .splash-word i { animation: none !important; } .splash-bolt { stroke-dasharray: none; } }
+@keyframes sp-glow { from { filter: drop-shadow(0 0 0 rgba(200,255,0,0)); } to { filter: drop-shadow(0 0 8px rgba(200,255,0,.55)); } }
+@media (prefers-reduced-motion: reduce) { .splash-canvas, .splash-word i { animation: none !important; } }
