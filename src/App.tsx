@@ -588,7 +588,7 @@ export default function App() {
     setScanResult(null);
     setUploadedMimeType(file.type);
 
-    shrink(file)
+    shrink(file, 800, 0.7)
       .then((dataUrl) => {
         setUploadedMimeType('image/jpeg');
         setUploadedImage(dataUrl);

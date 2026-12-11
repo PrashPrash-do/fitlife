@@ -12,6 +12,7 @@ const AI_ERRORS: Record<string, string> = {
   ai_busy: 'The AI is busy right now. Try again in a minute.',
   ai_not_configured: 'The AI is not switched on yet.',
   login_required: 'Please log in again.',
+  ai_slow: 'The AI took too long. Please try again.',
   bad_image: 'That photo could not be used. Try another one.',
 };
 
@@ -26,8 +27,10 @@ export async function callAI(body: object): Promise<any> {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${token}` },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(45_000),
     });
-  } catch {
+  } catch (e: any) {
+    if (e?.name === 'TimeoutError' || e?.name === 'AbortError') throw new Error('This is taking too long. Your connection may be slow, so please try again.');
     throw new Error('Could not connect. Check your internet connection.');
   }
   const json = await res.json().catch(() => ({}));

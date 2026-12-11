@@ -295,11 +295,18 @@ Prefer high protein (the user still needs about ${left} g protein today). Give h
   const used = await limitRes.json();
   if (used === null) return reply(429, { error: "daily_limit", limit: DAILY_LIMIT });
 
-  const ai = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-    body: JSON.stringify(request),
-  });
+  // Never wait forever for Gemini: give up after 25 s so the app can show a clear message.
+  let ai: Response;
+  try {
+    ai = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify(request),
+      signal: AbortSignal.timeout(25_000),
+    });
+  } catch {
+    return reply(504, { error: "ai_slow" });
+  }
   if (ai.status === 429) return reply(429, { error: "ai_busy" });
   if (!ai.ok) {
     console.error("Gemini error", ai.status, (await ai.text()).slice(0, 300));

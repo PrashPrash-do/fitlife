@@ -88,12 +88,12 @@ export const loadPhoto = async (k: string) => {
 };
 export const deletePhoto = async (k: string) => { await removePhoto(k); queuePhoto(k, 'del'); };
 
-export async function shrink(file: File): Promise<string> {
+export async function shrink(file: File, max = 1000, quality = 0.8): Promise<string> {
   const img = await createImageBitmap(file);
-  const scale = Math.min(1, 1000 / Math.max(img.width, img.height));
+  const scale = Math.min(1, max / Math.max(img.width, img.height));
   const c = document.createElement('canvas');
   c.width = Math.round(img.width * scale);
   c.height = Math.round(img.height * scale);
   c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', 0.8);
+  return c.toDataURL('image/jpeg', quality);
 }
