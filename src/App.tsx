@@ -29,6 +29,7 @@ import {
   ChefHat,
   Filter,
   Footprints,
+  Droplets,
   LayoutGrid,
   Settings as SettingsIcon
 } from 'lucide-react';
@@ -47,6 +48,7 @@ import { analyticsAvailable, analyticsChoice, setAnalytics, track } from './anal
 import Pantry from './Pantry';
 import FoodPicker from './FoodPicker';
 import { autoFill } from './foods';
+import Reminders from './Reminders';
 import { shrink } from './training';
 import pkg from '../package.json';
 
@@ -339,6 +341,18 @@ export default function App() {
   const fileInputRef = useRef(null);
 
   // Manual Food Entry State
+  const [foodSub, setFoodSub] = useState<'scanner' | 'kitchen'>('scanner');
+  useEffect(() => { if (activeTab === 'scanner' || activeTab === 'kitchen') setFoodSub(activeTab); }, [activeTab]);
+  const foodSwitch = (
+    <div className="flex gap-1 bg-slate-900 border border-slate-800 rounded-xl p-1 w-fit mb-4">
+      {([['scanner', 'Scan or log food'], ['kitchen', 'Cook with what I have']] as const).map(([id, label]) => (
+        <button key={id} onClick={() => setActiveTab(id)} className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition ${activeTab === id ? 'bg-emerald-500 text-slate-950' : 'text-slate-300'}`}>{label}</button>
+      ))}
+    </div>
+  );
+  const [showMoreHome, setShowMoreHome] = useState(false);
+  const [water, setWater] = useState<Record<string, number>>(() => readLS('profit_water', {}));
+  useEffect(() => { try { localStorage.setItem('profit_water', JSON.stringify(water)); } catch { /* ignore */ } }, [water]);
   const [foodLooking, setFoodLooking] = useState(false);
   const [foodCheck, setFoodCheck] = useState<null | { base: { name: string; mealType: string }; mine: any; sug: any; reasons: string[]; source: string }>(null);
   const [manualFood, setManualFood] = useState({
@@ -446,7 +460,6 @@ export default function App() {
     }));
     setWeightLog((prev: any[]) => [...prev.filter((w) => w.date !== today), { date: today, kg: cw }].sort((a, b) => (a.date < b.date ? -1 : 1)));
     setShowWeightModal(false);
-    if (!profile.setupDone) setShowConnectModal(true);
     showToast('Weight & macro targets updated!');
   };
 
@@ -924,19 +937,17 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
           <nav className="hidden md:flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
             {[
               { id: 'dashboard', label: 'Dashboard', icon: Activity },
-              { id: 'scanner', label: 'AI Food Scanner', icon: Camera },
-              { id: 'kitchen', label: 'Protein Kitchen', icon: ChefHat },
+              { id: 'food', label: 'Food', icon: ChefHat },
               { id: 'macros', label: 'Macros', icon: Scale },
               { id: 'training', label: 'Training & Streak', icon: Dumbbell },
-              { id: 'coach', label: 'AI Coach', icon: Sparkles },
-              { id: 'devices', label: 'Devices', icon: Watch }
+              { id: 'coach', label: 'AI Coach', icon: Sparkles }
             ].map((tab) => {
               const Icon = tab.icon;
-              const active = activeTab === tab.id;
+              const active = tab.id === 'food' ? activeTab === 'scanner' || activeTab === 'kitchen' : activeTab === tab.id;
               return (
                 <button
                   key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => setActiveTab(tab.id === 'food' ? foodSub : tab.id)}
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-all ${
                     active
                       ? 'bg-emerald-500 text-slate-950 font-semibold shadow-md'
@@ -1008,17 +1019,32 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
               );
             })()}
 
-            <button onClick={() => { setShowProgress(true); track('report_opened'); }} className="w-full flex items-center justify-between gap-3 bg-slate-900/90 border border-slate-800 hover:border-emerald-500/60 rounded-2xl p-4 text-left transition">
-              <span>
-                <span className="block text-base font-bold text-white">Weekly and monthly report</span>
-                <span className="block text-xs text-slate-400">Charts of protein, calories, steps and workouts, plus what to improve next.</span>
-              </span>
-              <TrendingUp className="w-6 h-6 text-emerald-400 shrink-0" />
-            </button>
-            {/* Top Grid: Calorie/Protein Ring + Weight Goal Tracker */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Water */}
+            {(() => {
+              const goal = Math.max(6, Math.round((Number(profile.currentWeight) || 70) * 35 / 250));
+              const n = water[today] || 0;
+              const pct = Math.min(100, Math.round((n / goal) * 100));
+              return (
+                <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="text-base font-bold text-white flex items-center gap-2"><Droplets className="w-5 h-5 text-sky-400" />Water</h3>
+                      <p className="text-xs text-slate-400 mt-0.5">{n} of {goal} glasses · {(n * 0.25).toFixed(2).replace(/\.?0+$/, '')} L</p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button aria-label="Remove a glass" onClick={() => setWater((w) => ({ ...w, [today]: Math.max(0, (w[today] || 0) - 1) }))} className="w-9 h-9 rounded-xl bg-slate-800 text-white font-bold">−</button>
+                      <button onClick={() => setWater((w) => ({ ...w, [today]: (w[today] || 0) + 1 }))} className="h-9 px-4 rounded-xl bg-sky-500 text-slate-950 font-bold text-sm">+ Glass</button>
+                    </div>
+                  </div>
+                  <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden mt-3"><div className="h-full bg-sky-400 rounded-full transition-all" style={{ width: `${pct}%` }} /></div>
+                </div>
+              );
+            })()}
+
+            {/* Calorie and protein ring */}
+            <div className="grid grid-cols-1 gap-6">
               {/* Daily Calorie & Macro Card */}
-              <div className="lg:col-span-2 bg-slate-900/90 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
+              <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
                   <div>
                     <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
@@ -1135,156 +1161,6 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                 </div>
               </div>
 
-              {/* Weight & Goal Weight Tracker Card */}
-              <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-                      <Scale className="w-5 h-5 text-teal-400" />
-                      Weight Progress
-                    </h2>
-                    <button
-                      onClick={() => {
-                        setTempCurrentWeight(profile.currentWeight);
-                        setTempGoalWeight(profile.goalWeight);
-                        setTempCalorieTarget(profile.calorieTarget);
-                        setTempProteinTarget(profile.proteinTarget);
-                        setShowWeightModal(true);
-                      }}
-                      className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 px-3 py-1.5 rounded-lg border border-emerald-500/20"
-                    >
-                      Update Weight
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3 my-4">
-                    <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800">
-                      <p className="text-[11px] uppercase tracking-wider text-slate-400">Current Weight</p>
-                      <p className="text-2xl font-extrabold text-white mt-0.5">
-                        {profile.currentWeight} <span className="text-xs font-normal text-slate-400">kg</span>
-                      </p>
-                    </div>
-                    <div className="bg-slate-950 p-3.5 rounded-xl border border-emerald-500/30">
-                      <p className="text-[11px] uppercase tracking-wider text-emerald-400">Goal Weight</p>
-                      <p className="text-2xl font-extrabold text-emerald-400 mt-0.5">
-                        {profile.goalWeight} <span className="text-xs font-normal text-slate-400">kg</span>
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Progress Bar */}
-                  <div className="mt-2">
-                    <div className="flex justify-between text-xs text-slate-400 mb-1.5">
-                      <span>Start: {profile.startWeight} kg</span>
-                      <span className="text-white font-semibold">{weightDiff} kg to go</span>
-                    </div>
-                    <div className="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-emerald-400 rounded-full transition-all duration-500"
-                        style={{ width: `${weightProgressPercent}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {weightLog.length > 1 && (() => {
-                  const pts = weightLog.slice(-20);
-                  const vals = pts.map((w: any) => w.kg);
-                  const mn = Math.min(...vals, profile.goalWeight) - 0.5;
-                  const mx = Math.max(...vals, profile.goalWeight) + 0.5;
-                  const X = (i: number) => 4 + (i * 192) / (pts.length - 1);
-                  const Y = (v: number) => 56 - ((v - mn) / (mx - mn)) * 52;
-                  return (
-                    <svg viewBox="0 0 200 60" className="w-full h-14 mt-4">
-                      <line x1="4" x2="196" y1={Y(profile.goalWeight)} y2={Y(profile.goalWeight)} stroke="#FF7A1A" strokeDasharray="4 3" strokeWidth="1" />
-                      <polyline fill="none" stroke="#C8FF00" strokeWidth="2" points={pts.map((w: any, i: number) => `${X(i)},${Y(w.kg)}`).join(' ')} />
-                    </svg>
-                  );
-                })()}
-
-                <div className="mt-5 pt-4 border-t border-slate-800 flex items-center justify-between text-xs">
-                  <span className="text-slate-400 flex items-center gap-1.5">
-                    {isLosing ? <TrendingDown className="w-4 h-4 text-emerald-400" /> : <TrendingUp className="w-4 h-4 text-emerald-400" />}
-                    Est. Timeline (~0.5 kg/wk)
-                  </span>
-                  <span className="font-bold text-white bg-slate-800 px-2.5 py-1 rounded-md">
-                    ~{estimatedWeeks} Weeks
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Daily Activity & Health Connect Sync Strip */}
-            <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-lg">
-              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400">
-                    <Watch className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm sm:text-base font-bold text-white">Daily Activity & Fitness Band Sync</h3>
-                    <p className="text-xs text-slate-400">
-                      Enter totals from your band app. Automatic <span className="text-emerald-400 font-medium">Health Connect</span> sync works in the Android app.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={handleSyncWearables}
-                    disabled={isSyncing}
-                    className="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold px-3.5 py-2 rounded-xl border border-slate-700 transition"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 text-emerald-400 ${isSyncing ? 'animate-spin' : ''}`} />
-                    Enter Today's Activity
-                  </button>
-                  <button
-                    onClick={() => setActiveTab('devices')}
-                    className="text-xs text-emerald-400 hover:underline px-2 py-1 font-medium"
-                  >
-                    Manage Bands
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="bg-slate-950/80 p-3.5 rounded-xl border border-slate-800/90">
-                  <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
-                    <span>Daily Steps</span>
-                    <Footprints className="w-4 h-4 text-emerald-400" />
-                  </div>
-                  <p className="text-xl font-extrabold text-white">{activity.steps.toLocaleString()}</p>
-                  <p className="text-[11px] text-emerald-400 mt-0.5">
-                    {Math.round((activity.steps / profile.stepGoal) * 100)}% of {profile.stepGoal.toLocaleString()} goal
-                  </p>
-                </div>
-
-                <div className="bg-slate-950/80 p-3.5 rounded-xl border border-slate-800/90">
-                  <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
-                    <span>Active Burn</span>
-                    <Flame className="w-4 h-4 text-orange-400" />
-                  </div>
-                  <p className="text-xl font-extrabold text-white">{activity.activeCalories} kcal</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">From Watch + Gym</p>
-                </div>
-
-                <div className="bg-slate-950/80 p-3.5 rounded-xl border border-slate-800/90">
-                  <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
-                    <span>Gym Session</span>
-                    <Dumbbell className="w-4 h-4 text-sky-400" />
-                  </div>
-                  <p className="text-xl font-extrabold text-white">{activity.workoutMinutes} mins</p>
-                  <p className="text-[11px] text-sky-400 truncate mt-0.5">{activity.workoutName}</p>
-                </div>
-
-                <div className="bg-slate-950/80 p-3.5 rounded-xl border border-slate-800/90">
-                  <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
-                    <span>Avg Workout HR</span>
-                    <Heart className="w-4 h-4 text-rose-400" />
-                  </div>
-                  <p className="text-xl font-extrabold text-white">{activity.avgHeartRate} bpm</p>
-                  <p className="text-[11px] text-rose-400 mt-0.5">Fat Burn / Hypertrophy Zone</p>
-                </div>
-              </div>
             </div>
 
             {/* Today's Food Log + Quick Manual Add */}
@@ -1467,10 +1343,177 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                 </form>
               </div>
             </div>
+
+            <button onClick={() => { setShowProgress(true); track('report_opened'); }} className="w-full flex items-center justify-between gap-3 bg-slate-900/90 border border-slate-800 hover:border-emerald-500/60 rounded-2xl p-4 text-left transition">
+              <span>
+                <span className="block text-base font-bold text-white">Weekly and monthly report</span>
+                <span className="block text-xs text-slate-400">Charts of protein, calories, steps and workouts, plus what to improve next.</span>
+              </span>
+              <TrendingUp className="w-6 h-6 text-emerald-400 shrink-0" />
+            </button>
+
+            <button onClick={() => setShowMoreHome((v) => !v)} className="w-full text-xs font-semibold text-slate-300 bg-slate-900/60 border border-slate-800 rounded-xl py-2.5">
+              {showMoreHome ? 'Hide extra cards' : 'More: weight goal, activity and band sync'}
+            </button>
+            {showMoreHome && (
+              <div className="space-y-6">
+              {/* Weight & Goal Weight Tracker Card */}
+              <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between mb-4">
+                    <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                      <Scale className="w-5 h-5 text-teal-400" />
+                      Weight Progress
+                    </h2>
+                    <button
+                      onClick={() => {
+                        setTempCurrentWeight(profile.currentWeight);
+                        setTempGoalWeight(profile.goalWeight);
+                        setTempCalorieTarget(profile.calorieTarget);
+                        setTempProteinTarget(profile.proteinTarget);
+                        setShowWeightModal(true);
+                      }}
+                      className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 px-3 py-1.5 rounded-lg border border-emerald-500/20"
+                    >
+                      Update Weight
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 my-4">
+                    <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+                      <p className="text-[11px] uppercase tracking-wider text-slate-400">Current Weight</p>
+                      <p className="text-2xl font-extrabold text-white mt-0.5">
+                        {profile.currentWeight} <span className="text-xs font-normal text-slate-400">kg</span>
+                      </p>
+                    </div>
+                    <div className="bg-slate-950 p-3.5 rounded-xl border border-emerald-500/30">
+                      <p className="text-[11px] uppercase tracking-wider text-emerald-400">Goal Weight</p>
+                      <p className="text-2xl font-extrabold text-emerald-400 mt-0.5">
+                        {profile.goalWeight} <span className="text-xs font-normal text-slate-400">kg</span>
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Progress Bar */}
+                  <div className="mt-2">
+                    <div className="flex justify-between text-xs text-slate-400 mb-1.5">
+                      <span>Start: {profile.startWeight} kg</span>
+                      <span className="text-white font-semibold">{weightDiff} kg to go</span>
+                    </div>
+                    <div className="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-emerald-400 rounded-full transition-all duration-500"
+                        style={{ width: `${weightProgressPercent}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {weightLog.length > 1 && (() => {
+                  const pts = weightLog.slice(-20);
+                  const vals = pts.map((w: any) => w.kg);
+                  const mn = Math.min(...vals, profile.goalWeight) - 0.5;
+                  const mx = Math.max(...vals, profile.goalWeight) + 0.5;
+                  const X = (i: number) => 4 + (i * 192) / (pts.length - 1);
+                  const Y = (v: number) => 56 - ((v - mn) / (mx - mn)) * 52;
+                  return (
+                    <svg viewBox="0 0 200 60" className="w-full h-14 mt-4">
+                      <line x1="4" x2="196" y1={Y(profile.goalWeight)} y2={Y(profile.goalWeight)} stroke="#FF7A1A" strokeDasharray="4 3" strokeWidth="1" />
+                      <polyline fill="none" stroke="#C8FF00" strokeWidth="2" points={pts.map((w: any, i: number) => `${X(i)},${Y(w.kg)}`).join(' ')} />
+                    </svg>
+                  );
+                })()}
+
+                <div className="mt-5 pt-4 border-t border-slate-800 flex items-center justify-between text-xs">
+                  <span className="text-slate-400 flex items-center gap-1.5">
+                    {isLosing ? <TrendingDown className="w-4 h-4 text-emerald-400" /> : <TrendingUp className="w-4 h-4 text-emerald-400" />}
+                    Est. Timeline (~0.5 kg/wk)
+                  </span>
+                  <span className="font-bold text-white bg-slate-800 px-2.5 py-1 rounded-md">
+                    ~{estimatedWeeks} Weeks
+                  </span>
+                </div>
+              </div>
+            {/* Daily Activity & Health Connect Sync Strip */}
+            <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-lg">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400">
+                    <Watch className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm sm:text-base font-bold text-white">Daily Activity & Fitness Band Sync</h3>
+                    <p className="text-xs text-slate-400">
+                      Enter totals from your band app. Automatic <span className="text-emerald-400 font-medium">Health Connect</span> sync works in the Android app.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={handleSyncWearables}
+                    disabled={isSyncing}
+                    className="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold px-3.5 py-2 rounded-xl border border-slate-700 transition"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 text-emerald-400 ${isSyncing ? 'animate-spin' : ''}`} />
+                    Enter Today's Activity
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('devices')}
+                    className="text-xs text-emerald-400 hover:underline px-2 py-1 font-medium"
+                  >
+                    Manage Bands
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="bg-slate-950/80 p-3.5 rounded-xl border border-slate-800/90">
+                  <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
+                    <span>Daily Steps</span>
+                    <Footprints className="w-4 h-4 text-emerald-400" />
+                  </div>
+                  <p className="text-xl font-extrabold text-white">{activity.steps.toLocaleString()}</p>
+                  <p className="text-[11px] text-emerald-400 mt-0.5">
+                    {Math.round((activity.steps / profile.stepGoal) * 100)}% of {profile.stepGoal.toLocaleString()} goal
+                  </p>
+                </div>
+
+                <div className="bg-slate-950/80 p-3.5 rounded-xl border border-slate-800/90">
+                  <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
+                    <span>Active Burn</span>
+                    <Flame className="w-4 h-4 text-orange-400" />
+                  </div>
+                  <p className="text-xl font-extrabold text-white">{activity.activeCalories} kcal</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">From Watch + Gym</p>
+                </div>
+
+                <div className="bg-slate-950/80 p-3.5 rounded-xl border border-slate-800/90">
+                  <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
+                    <span>Gym Session</span>
+                    <Dumbbell className="w-4 h-4 text-sky-400" />
+                  </div>
+                  <p className="text-xl font-extrabold text-white">{activity.workoutMinutes} mins</p>
+                  <p className="text-[11px] text-sky-400 truncate mt-0.5">{activity.workoutName}</p>
+                </div>
+
+                <div className="bg-slate-950/80 p-3.5 rounded-xl border border-slate-800/90">
+                  <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
+                    <span>Avg Workout HR</span>
+                    <Heart className="w-4 h-4 text-rose-400" />
+                  </div>
+                  <p className="text-xl font-extrabold text-white">{activity.avgHeartRate} bpm</p>
+                  <p className="text-[11px] text-rose-400 mt-0.5">Fat Burn / Hypertrophy Zone</p>
+                </div>
+              </div>
+            </div>
+
+              </div>
+            )}
           </div>
         )}
 
         {/* ================= TAB 2: AI FOOD PHOTO SCANNER ================= */}
+        {(activeTab === 'scanner' || activeTab === 'kitchen') && foodSwitch}
         {activeTab === 'scanner' && (
           <div className="space-y-6">
             <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
@@ -1921,18 +1964,17 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 px-2 py-2 flex justify-around">
         {[
           { id: 'dashboard', label: 'Home', icon: Activity },
-          { id: 'scanner', label: 'Scan', icon: Camera },
-          { id: 'kitchen', label: 'Chef', icon: ChefHat },
+          { id: 'food', label: 'Food', icon: ChefHat },
           { id: 'macros', label: 'Macros', icon: Scale },
           { id: 'training', label: 'Train', icon: Dumbbell },
           { id: 'coach', label: 'Coach', icon: Sparkles }
         ].map((tab) => {
           const Icon = tab.icon;
-          const active = activeTab === tab.id;
+          const active = tab.id === 'food' ? activeTab === 'scanner' || activeTab === 'kitchen' : activeTab === tab.id;
           return (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => setActiveTab(tab.id === 'food' ? foodSub : tab.id)}
               className={`flex flex-col items-center gap-1 px-1 py-1 rounded-xl text-[11px] font-semibold transition ${
                 active ? 'text-emerald-400' : 'text-slate-400'
               }`}
@@ -1949,7 +1991,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-white">Update Weight & Gym Targets</h3>
+              <h3 className="text-lg font-bold text-white">{profile.setupDone ? 'Update Weight & Gym Targets' : 'Welcome! Two quick numbers'}</h3>
               <button onClick={() => setShowWeightModal(false)} className="text-slate-400 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
@@ -1981,12 +2023,14 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                 </div>
               </div>
 
+              <details className="bg-slate-950/50 border border-slate-800 rounded-xl p-3">
+                <summary className="text-xs text-slate-300 cursor-pointer">Calorie and protein targets (optional, you can change them later)</summary>
+                <div className="mt-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs text-slate-400 mb-1">Daily Calorie Target</label>
                   <input
                     type="number"
-                    required
                     value={tempCalorieTarget}
                     onChange={(e) => setTempCalorieTarget(e.target.value)}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-emerald-500"
@@ -1996,13 +2040,14 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
                   <label className="block text-xs text-emerald-400 font-semibold mb-1">Daily Protein Goal (g)</label>
                   <input
                     type="number"
-                    required
                     value={tempProteinTarget}
                     onChange={(e) => setTempProteinTarget(e.target.value)}
                     className="w-full bg-slate-950 border border-emerald-500/40 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-emerald-500"
                   />
                 </div>
               </div>
+                </div>
+              </details>
 
               <button
                 type="submit"
@@ -2184,13 +2229,14 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
 
       {showSettings && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-white">AI Food Scanner Settings</h3>
+              <h3 className="text-lg font-bold text-white">Settings</h3>
               <button onClick={() => setShowSettings(false)} className="text-slate-400 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>
+            <Reminders notify={showToast} />
             <div className="space-y-3">
               <div>
                 <label className="block text-xs text-slate-400 mb-1">Your own Gemini API key (optional)</label>

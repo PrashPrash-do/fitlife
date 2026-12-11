@@ -62,19 +62,20 @@ export function buildPlan(p: Prefs): PlanDay[] {
 export const dateKey = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 export const isActive = (d?: Day) => !!d && (!!d.photo || !!d.items?.some((i) => i.done) || Object.values(d.routine || {}).some(Boolean));
 
+// A streak forgives one missed day: two active days up to two days apart stay in the same streak.
+export const STREAK_GRACE = 1;
 export function streaks(days: Record<string, Day>, now = new Date()) {
-  const step = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12);
-  let cursor = step(now, 0);
-  if (!isActive(days[dateKey(cursor)])) cursor = step(cursor, -1); // today is still open
-  let current = 0;
-  while (isActive(days[dateKey(cursor)])) { current++; cursor = step(cursor, -1); }
+  const gap = (a: string, b: string) => Math.round((new Date(b + 'T12:00:00').getTime() - new Date(a + 'T12:00:00').getTime()) / 86400000);
+  const active = Object.keys(days).filter((k) => isActive(days[k])).sort();
   let best = 0, run = 0, prev = '';
-  for (const k of Object.keys(days).filter((k) => isActive(days[k])).sort()) {
-    run = prev && dateKey(step(new Date(prev + 'T12:00:00'), 1)) === k ? run + 1 : 1;
+  for (const k of active) {
+    run = prev && gap(prev, k) <= STREAK_GRACE + 1 ? run + 1 : 1;
     best = Math.max(best, run);
     prev = k;
   }
-  return { current, best };
+  // The streak is alive if the last active day is today or no more than one missed day ago.
+  const alive = prev && gap(prev, dateKey(now)) <= STREAK_GRACE + 1;
+  return { current: alive ? run : 0, best };
 }
 
 export const savePhoto = async (k: string, v: string) => { await writePhoto(k, v); queuePhoto(k, 'put'); };

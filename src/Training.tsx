@@ -41,6 +41,17 @@ export default function Training({ notify, diet, withConsent }: { notify: (m: st
   const [date, setDate] = useState(today);
   const [month, setMonth] = useState(() => today.slice(0, 7));
   const [exName, setExName] = useState('');
+  const [restLen, setRestLen] = useState<number>(() => { try { return Number(localStorage.getItem('profit_rest_len') ?? 90); } catch { return 90; } });
+  const [restLeft, setRestLeft] = useState(0);
+  useEffect(() => {
+    if (restLeft <= 0) return;
+    const t = setTimeout(() => {
+      setRestLeft((n) => n - 1);
+      if (restLeft === 1) { try { navigator.vibrate?.([250, 120, 250]); } catch { /* ignore */ } }
+    }, 1000);
+    return () => clearTimeout(t);
+  }, [restLeft]);
+  const startRest = () => { if (restLen > 0) setRestLeft(restLen); };
   const [exSets, setExSets] = useState('');
   const [exReps, setExReps] = useState('');
   const [habit, setHabit] = useState('');
@@ -219,19 +230,26 @@ export default function Training({ notify, diet, withConsent }: { notify: (m: st
         <p className="text-[11px] text-slate-400 mt-2">{week.prs.length ? `New bests: ${week.prs.join(', ')}.` : 'Log your weights next to each exercise to see new bests here.'}</p>
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 [&>*]:min-w-0">
         <div className={`${card} space-y-2`}>
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <h2 className="text-base font-bold text-white">{title}</h2>
             <input aria-label="Sheet date" type="date" max={today} value={date} onChange={(e) => e.target.value && e.target.value <= today && setDate(e.target.value)} className={field} />
           </div>
-          <p className="text-xs text-slate-400">{items.filter((i) => i.done).length} of {items.length} done</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs text-slate-400">{items.filter((i) => i.done).length} of {items.length} done</p>
+            <label className="text-[11px] text-slate-400 flex items-center gap-1.5">Rest timer
+              <select value={restLen} onChange={(e) => { const v = Number(e.target.value); setRestLen(v); try { localStorage.setItem('profit_rest_len', String(v)); } catch { /* ignore */ } }} className="bg-slate-950 border border-slate-800 rounded-lg px-1.5 py-1 text-xs text-white">
+                <option value={0}>Off</option><option value={60}>60 s</option><option value={90}>90 s</option><option value={120}>2 min</option><option value={180}>3 min</option>
+              </select>
+            </label>
+          </div>
           {items.map((it) => (
             <Row key={it.id} done={it.done} label={it.name} detail={it.detail} kg={it.kg}
               onKg={(v: number | undefined) => setItems(items.map((x) => (x.id === it.id ? { ...x, kg: v } : x)))}
               onSwap={swapFor(it.name) ? () => swap(it) : undefined}
               hint={(() => { const w = lastWeight(days, it.name, date); return w && !it.done ? `Last: ${w} kg. Add a rep, or try ${Math.round((w + 2.5) * 2) / 2} kg.` : ''; })()}
-              onToggle={() => { if (!it.done) track('exercise_done'); setItems(items.map((x) => (x.id === it.id ? { ...x, done: !x.done } : x))); }}
+              onToggle={() => { if (!it.done) { track('exercise_done'); startRest(); } setItems(items.map((x) => (x.id === it.id ? { ...x, done: !x.done } : x))); }}
               onDelete={() => setItems(items.filter((x) => x.id !== it.id))} />
           ))}
           <form className="space-y-2" onSubmit={(e) => {
@@ -272,7 +290,7 @@ export default function Training({ notify, diet, withConsent }: { notify: (m: st
             </label>
             {photo && <button onClick={() => deletePhoto(date).then(() => { setPhoto(undefined); patch({ photo: false }); }).catch(() => notify('Could not delete the photo'))} className="text-xs text-slate-400 hover:text-rose-400">Delete</button>}
           </div>
-          <p className="text-[11px] text-slate-500">Photos are saved privately to your account. A day counts toward your streak with a ticked box or a photo.</p>
+          <p className="text-[11px] text-slate-500">Photos are saved privately to your account. One missed day will not break your streak. A day counts toward your streak with a ticked box or a photo.</p>
         </div>
       </div>
 
@@ -305,6 +323,16 @@ export default function Training({ notify, diet, withConsent }: { notify: (m: st
         </div>
         <p className="text-[11px] text-slate-500 mt-2">Tap a past date to open its sheet above.</p>
       </div>
+      {restLeft > 0 && (
+        <div className="fixed left-1/2 -translate-x-1/2 bottom-24 z-40 bg-slate-900 border border-emerald-500/50 rounded-2xl shadow-2xl px-4 py-3 flex items-center gap-3">
+          <div>
+            <p className="text-[11px] text-slate-400 leading-none">Rest</p>
+            <p className="text-2xl font-extrabold text-emerald-400 leading-none mt-1 tabular-nums">{Math.floor(restLeft / 60)}:{String(restLeft % 60).padStart(2, '0')}</p>
+          </div>
+          <button onClick={() => setRestLeft((n) => n + 30)} className="bg-slate-800 text-white text-xs font-semibold px-3 py-2 rounded-lg whitespace-nowrap">+30 s</button>
+          <button onClick={() => setRestLeft(0)} className="bg-emerald-500 text-slate-950 text-xs font-bold px-3 py-2 rounded-lg">Skip</button>
+        </div>
+      )}
       {showImport && <PlanImport diet={diet} withConsent={withConsent} onResult={applyImport} onClose={() => setShowImport(false)} />}
     </div>
   );
