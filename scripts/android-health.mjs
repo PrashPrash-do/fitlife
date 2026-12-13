@@ -77,3 +77,20 @@ mkdirSync('android/app/src/main/res/xml', { recursive: true });
 writeFileSync('android/app/src/main/res/xml/network_security_config.xml',
   '<?xml version="1.0" encoding="utf-8"?>\n<network-security-config>\n    <base-config cleartextTrafficPermitted="false" />\n</network-security-config>\n');
 edit(manifest, /android:allowBackup="true"/, 'android:allowBackup="false" android:networkSecurityConfig="@xml/network_security_config"');
+
+// Code shrinking + obfuscation (R8): removes unused library code and renames the rest.
+// The keep rules protect everything Capacitor, our step counter, Health Connect and WorkManager load by name.
+edit('android/app/build.gradle', /minifyEnabled false/, 'minifyEnabled true\n            shrinkResources true');
+import { appendFileSync } from 'node:fs';
+appendFileSync('android/app/proguard-rules.pro', `
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,SourceFile,LineNumberTable
+-keep class com.getcapacitor.** { *; }
+-keep public class * extends com.getcapacitor.Plugin { *; }
+-keep @com.getcapacitor.annotation.CapacitorPlugin public class * { *; }
+-keepclassmembers class * { @com.getcapacitor.PluginMethod public *; @android.webkit.JavascriptInterface public *; }
+-keep class com.prashanth.fitlife.** { *; }
+-keep class * extends androidx.work.ListenableWorker { public <init>(...); }
+-keep class androidx.health.** { *; }
+-keep class * extends com.google.protobuf.GeneratedMessageLite { *; }
+-dontwarn **
+`);
