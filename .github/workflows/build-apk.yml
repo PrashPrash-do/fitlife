@@ -28,15 +28,15 @@ jobs:
         run: npx cap add android && node scripts/android-health.mjs && npx cap sync android
       - name: Use the fixed signing key (so updates install over the old app)
         run: mkdir -p ~/.android && cp scripts/signing/debug.keystore ~/.android/debug.keystore
-      - name: Build debug APK
+      - name: Build release APK (signed with the fixed key)
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleRelease --no-daemon
       - name: Name the APK
         id: ver
         run: |
           V=$(node -p "require('./package.json').version")
           echo "v=$V" >> "$GITHUB_OUTPUT"
-          cp android/app/build/outputs/apk/debug/app-debug.apk FitLife.apk
+          cp android/app/build/outputs/apk/release/app-release.apk FitLife.apk
           cp FitLife.apk "ProFit-AI-v$V.apk"
       - uses: actions/upload-artifact@v4
         with: { name: FitLife-apk, path: FitLife.apk }

@@ -69,3 +69,11 @@ edit('android/app/build.gradle', /^    buildTypes \{/m,
         }
     }
     buildTypes {`);
+
+// Security hardening (from the APK audit): release build signed with the same fixed key,
+// no ADB backup of app data, and no plain-http traffic.
+edit('android/app/build.gradle', /minifyEnabled false/, 'minifyEnabled false\n            signingConfig signingConfigs.debug');
+mkdirSync('android/app/src/main/res/xml', { recursive: true });
+writeFileSync('android/app/src/main/res/xml/network_security_config.xml',
+  '<?xml version="1.0" encoding="utf-8"?>\n<network-security-config>\n    <base-config cleartextTrafficPermitted="false" />\n</network-security-config>\n');
+edit(manifest, /android:allowBackup="true"/, 'android:allowBackup="false" android:networkSecurityConfig="@xml/network_security_config"');
