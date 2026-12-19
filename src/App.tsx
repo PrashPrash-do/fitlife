@@ -1955,6 +1955,19 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
               calorieTarget: profile.calorieTarget, proteinTargetG: profile.proteinTarget,
               caloriesEatenToday: totals.calories, proteinEatenTodayG: totals.protein,
               currentWeightKg: profile.currentWeight, goalWeightKg: profile.goalWeight, stepsToday: activity.steps,
+              recentDaysNote: 'recentDays is the user\'s real logged history for the last 7 days, newest last. Use it to answer about yesterday, last week or trends. logged:false means nothing was logged that day.',
+              recentDays: Array.from({ length: 7 }, (_, k) => {
+                const dt = new Date(Date.now() - (6 - k) * 86400000);
+                const date = new Date(dt.getTime() - dt.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+                const meals = foodLog.filter((f: any) => (f.date || '') === date);
+                const done = (readLS('profit_train_days', {})[date]?.items || []).filter((i: any) => i.done).length;
+                return {
+                  date, logged: meals.length > 0,
+                  calories: Math.round(meals.reduce((a: number, f: any) => a + (Number(f.calories) || 0), 0)),
+                  proteinG: Math.round(meals.reduce((a: number, f: any) => a + (Number(f.protein) || 0), 0)),
+                  steps: Number(activityByDay[date]?.steps || 0), exercisesDone: done,
+                };
+              }),
             }}
           />
         )}

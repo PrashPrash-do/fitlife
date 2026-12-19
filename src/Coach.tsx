@@ -5,7 +5,7 @@ import { streaks } from './training';
 
 type Msg = { role: 'user' | 'model'; text: string };
 const read = (k: string, f: any) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? f; } catch { return f; } };
-const QUICK = ['What should I eat to finish my protein today?', 'Rate my day so far', 'Give me a 20-minute workout I can do at home', 'Plan a cheap high-protein vegetarian day'];
+const QUICK = ['What should I eat to finish my protein today?', 'Rate my day so far', 'How was yesterday?', 'Summarise my last 7 days', 'Give me a 20-minute workout I can do at home', 'Plan a cheap high-protein vegetarian day'];
 
 export default function Coach({ facts, withConsent }: { facts: Record<string, unknown>; withConsent: (run: () => void) => void }) {
   const [msgs, setMsgsRaw] = useState<Msg[]>(() => read('profit_coach_chat', []));
