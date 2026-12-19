@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 // ProFit AI server function: keeps the Gemini key secret and limits each user per day.
-const MODEL = "gemini-2.5-flash-lite"; // cheapest Gemini model with image input and a free tier
+const MODEL = "gemini-3.5-flash-lite"; // cheapest current Gemini model with image input (2.5 flash-lite is closed to new keys)
 const DAILY_LIMIT = 20;
 const GLOBAL_DAILY_LIMIT = 900; // stays under Gemini's free daily quota
 const cors = {
