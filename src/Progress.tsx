@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Copy, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Copy, X } from 'lucide-react';
 import { buildReport, type DayRow } from './progress';
 import { copyText } from './plan';
 
@@ -33,6 +33,7 @@ const Delta = ({ now, before, unit = '' }: { now: number; before: number; unit?:
 
 export default function Progress({ foodLog, activityByDay, weightLog, profile, onClose }: { foodLog: any[]; activityByDay: any; weightLog: any[]; profile: any; onClose: () => void }) {
   const [period, setPeriod] = useState<7 | 30>(7);
+  const [back, setBack] = useState(0); // how many periods before today: every past week or month keeps its report
   const [note, setNote] = useState('');
   const r = useMemo(() => {
     const plan = read('profit_train_plan', null) as { title: string; items: unknown[] }[] | null;
@@ -41,8 +42,10 @@ export default function Progress({ foodLog, activityByDay, weightLog, profile, o
       food: foodLog, steps: activityByDay, train: read('profit_train_days', {}), weights: weightLog.map((w) => ({ date: w.date, kg: Number(w.kg) })),
       targets: { calories: Number(profile.calorieTarget) || 2000, protein: Number(profile.proteinTarget) || 120, steps: Number(profile.stepGoal) || 10000, startWeight: Number(profile.startWeight) || 0, goalWeight: Number(profile.goalWeight) || 0 },
       plannedPerWeek,
-    }, period);
-  }, [foodLog, activityByDay, weightLog, profile, period]);
+    }, period, new Date(Date.now() - back * period * 86400000));
+  }, [foodLog, activityByDay, weightLog, profile, period, back]);
+  const fmt = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  const rangeLabel = r.days.length ? `${fmt(r.days[0].date)} to ${fmt(r.days[r.days.length - 1].date)}` : '';
 
   const word = period === 7 ? 'week' : 'month';
   const empty = r.loggedDays === 0 && r.sessions === 0 && !r.avgSteps;
@@ -58,8 +61,14 @@ export default function Progress({ foodLog, activityByDay, weightLog, profile, o
         </div>
         <div className="flex gap-2">
           {([7, 30] as const).map((p) => (
-            <button key={p} onClick={() => setPeriod(p)} className={`flex-1 rounded-xl py-2 text-sm font-semibold ${period === p ? 'bg-emerald-500 text-slate-950' : 'bg-slate-900 border border-slate-800 text-slate-300'}`}>{p === 7 ? 'Last 7 days' : 'Last 30 days'}</button>
+            <button key={p} onClick={() => { setPeriod(p); setBack(0); }} className={`flex-1 rounded-xl py-2 text-sm font-semibold ${period === p ? 'bg-emerald-500 text-slate-950' : 'bg-slate-900 border border-slate-800 text-slate-300'}`}>{p === 7 ? 'Last 7 days' : 'Last 30 days'}</button>
           ))}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button aria-label="Earlier period" onClick={() => setBack(back + 1)} className="bg-slate-900 border border-slate-800 rounded-xl p-2 text-slate-300"><ChevronLeft className="w-5 h-5" /></button>
+          <div className="flex-1 text-center text-sm text-slate-300">{rangeLabel}</div>
+          <button aria-label="Later period" disabled={back === 0} onClick={() => setBack(Math.max(0, back - 1))} className="bg-slate-900 border border-slate-800 rounded-xl p-2 text-slate-300 disabled:opacity-40"><ChevronRight className="w-5 h-5" /></button>
         </div>
 
         {empty ? (
