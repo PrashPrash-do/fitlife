@@ -894,7 +894,7 @@ Also provide a brief 1-sentence gym nutrition tip about this meal.`;
   const playlists = ['All', 'Indian Gym Meal Prep', '5-Min High Protein Snacks', 'Vegetarian Gym Gains', 'Pre & Post Workout Meals'];
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans pb-24 md:pb-10">
+    <div className="min-h-[100svh] bg-slate-950 text-slate-100 font-sans pb-24 md:pb-10">
       {/* Toast Banner */}
       {toast && (
         <div className="fixed top-4 right-4 z-50 bg-emerald-500 text-slate-950 font-semibold px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2 animate-bounce">
